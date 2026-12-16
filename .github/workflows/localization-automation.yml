@@ -1,31 +1,18 @@
-# Org override for weni-ai (see docs/decisions.md, decision 14) of
-# templates/workflows/localization-automation.yml. Copied from
-# weni-ai/vtex-loc-automation/.github/workflows/examples/consumer-localization-automation.yml
-# (identical to vtex/localization-tools/localization-automation/weni-ai-setup/.github/workflows/examples/).
+# Example combined lock + ticket consumer trigger — copy to your repo as
+# .github/workflows/localization-automation.yml
 #
-# Why an override: weni-ai is NOT in the VTEX GitHub Enterprise, so its repositories
-# cannot resolve `uses:` references to the internal vtex/localization-tools. The
-# Localization team mirrors the pieces consumed via `uses:` (reusable lock workflow,
-# lock composite action, mint + dispatch actions) in the in-org host
-# weni-ai/vtex-loc-automation. Only the `uses:` paths change; the ticket/Jira/Crowdin/
-# agent pipeline still runs on vtex/localization-tools (`repository:` of the mint and
-# `target_repository:` of the dispatch stay `vtex/localization-tools`).
+# Also required at repo root: crowdin.yml with files mappings (project_id optional when routed; see localization-automation/README.md §1)
+# (see localization-automation/README.md §1).
 #
-# Also required at repo root: crowdin.yml with project_id + files mappings
-# (see templates/crowdin.example.yml and localization-automation/README.md §1).
+# Lock runs on open PRs; ticket dispatches to vtex/localization-tools after merge.
+# Requires org Actions secrets: LOC_GITHUB_APP_ID, LOC_GITHUB_APP_PRIVATE_KEY
+# (GitHub App installed on this repo and vtex/localization-tools).
+# Setup: localization-automation/docs/github-app-setup.md
 #
-# Requires the org Actions secret ROLE_ARN. The ticket job assumes that role with
-# GitHub OIDC and reads LOC_GITHUB_APP_ID and LOC_GITHUB_APP_PRIVATE_KEY from SSM
-# Parameter Store (/cloud/github/..., us-east-1). Those two values are not Actions
-# secrets. The GitHub App is the same one used by vtex, installed on the weni-ai org
-# and on vtex/localization-tools. The parameters are managed by the Localization
-# team: nothing to configure per repository, and never by an agent.
+# Split workflows instead: consumer-localization-lock.yml + consumer-localization-ticket.yml
 #
 # Default branch filter is `main`. To use `master` or several production branches, see
 # localization-automation/README.md §2 (Production / release branches).
-# IMPORTANT: adjust `branches: [...]` and the ticket `base.ref` condition below to the
-# target repo's real default branch (or the full set of production branches) before
-# using this template — do not assume. The two must cover the same set of bases.
 
 name: Localization automation
 
@@ -43,7 +30,8 @@ jobs:
     permissions:
       contents: read
       pull-requests: write
-    uses: weni-ai/vtex-loc-automation/.github/workflows/localization-lock.yml@main
+    uses: vtex/localization-tools/.github/workflows/localization-lock.yml@main
+    secrets: inherit
 
   ticket:
     if: >-
@@ -52,114 +40,27 @@ jobs:
       github.event.pull_request.merged == true &&
       github.event.pull_request.base.ref == 'main'
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      id-token: write
-    # Job-level so step `if` conditions can see it. Env on the step itself cannot.
-    env:
-      ROLE_ARN: ${{ secrets.ROLE_ARN }}
     steps:
-      - name: Require AWS role for localization credentials
-        if: env.ROLE_ARN == ''
-        run: |
-          echo "ROLE_ARN is required to read localization GitHub App credentials from Parameter Store."
-          exit 1
-
-      - name: Configure AWS Credentials from secret
-        uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4.3.1
-        if: env.ROLE_ARN != ''
-        with:
-          audience: sts.amazonaws.com
-          role-session-name: ${{ github.run_id }}
-          role-to-assume: ${{ secrets.ROLE_ARN }}
-          aws-region: us-east-1
-          mask-aws-account-id: true
-
-      - name: Load localization GitHub App credentials from SSM
-        if: env.ROLE_ARN != ''
-        shell: bash
-        run: |
-          set -euo pipefail
-
-          loc_app_id="$(
-            aws ssm get-parameter --region us-east-1 --with-decryption \
-              --name "/cloud/github/LOC_GITHUB_APP_ID" \
-              --output json \
-              | jq -er '.Parameter.Value'
-          )" || exit 1
-
-          loc_private_key="$(
-            aws ssm get-parameter --region us-east-1 --with-decryption \
-              --name "/cloud/github/LOC_GITHUB_APP_PRIVATE_KEY" \
-              --output json \
-              | jq -er '.Parameter.Value'
-          )" || exit 1
-
-          # Some Parameter Store values are a single line with escaped newlines.
-          if [[ "${loc_private_key}" != *$'\n'* && "${loc_private_key}" == *'\n'* ]]; then
-            loc_private_key="$(printf '%b' "${loc_private_key}")"
-          fi
-          loc_private_key="${loc_private_key//$'\r'/}"
-
-          if ! [[ "${loc_app_id}" =~ ^[0-9]+$ ]]; then
-            echo "SSM parameter /cloud/github/LOC_GITHUB_APP_ID is not a numeric GitHub App id."
-            exit 1
-          fi
-
-          case "${loc_private_key}" in
-            *"BEGIN PRIVATE KEY"*|*"BEGIN RSA PRIVATE KEY"*) ;;
-            *)
-              echo "SSM parameter /cloud/github/LOC_GITHUB_APP_PRIVATE_KEY is not a PEM private key."
-              exit 1
-              ;;
-          esac
-
-          echo "::add-mask::${loc_app_id}"
-          while IFS= read -r line || [[ -n "${line}" ]]; do
-            [[ -z "${line}" ]] && continue
-            if [[ "${line}" == *"::"* || "${line}" == *"%"* ]]; then
-              echo "Refusing to export a private-key line with unsafe workflow-command characters."
-              exit 1
-            fi
-            echo "::add-mask::${line}"
-          done <<< "${loc_private_key}"
-
-          delimiter="LOC_PK_$(openssl rand -hex 16)"
-          {
-            printf 'LOC_GITHUB_APP_ID=%s\n' "${loc_app_id}"
-            printf 'LOC_GITHUB_APP_PRIVATE_KEY<<%s\n' "${delimiter}"
-            printf '%s\n' "${loc_private_key}"
-            printf '%s\n' "${delimiter}"
-            printf 'ROLE_ARN=\n'
-            printf 'AWS_ACCESS_KEY_ID=\n'
-            printf 'AWS_SECRET_ACCESS_KEY=\n'
-            printf 'AWS_SESSION_TOKEN=\n'
-          } >> "${GITHUB_ENV}"
-
       - name: Mint GitHub App token
         id: app-token
-        uses: weni-ai/vtex-loc-automation/.github/actions/mint-loc-github-app-token@main
+        uses: vtex/localization-tools/.github/actions/mint-loc-github-app-token@main
         with:
           repository: vtex/localization-tools
-          app-id: ${{ env.LOC_GITHUB_APP_ID }}
-          private-key: ${{ env.LOC_GITHUB_APP_PRIVATE_KEY }}
-
-      - name: Clear localization credentials
-        if: always()
-        run: |
-          {
-            echo "LOC_GITHUB_APP_ID="
-            echo "LOC_GITHUB_APP_PRIVATE_KEY="
-            echo "ROLE_ARN="
-            echo "AWS_ACCESS_KEY_ID="
-            echo "AWS_SECRET_ACCESS_KEY="
-            echo "AWS_SESSION_TOKEN="
-          } >> "${GITHUB_ENV}"
+          app-id: ${{ secrets.LOC_GITHUB_APP_ID }}
+          private-key: ${{ secrets.LOC_GITHUB_APP_PRIVATE_KEY }}
 
       - name: Dispatch ticket to localization-tools
-        uses: weni-ai/vtex-loc-automation/.github/actions/dispatch-loc-ticket@main
+        uses: vtex/localization-tools/.github/actions/dispatch-loc-ticket@main
         with:
           token: ${{ steps.app-token.outputs.token }}
-          target_repository: vtex/localization-tools
           consumer_repository: ${{ github.repository }}
           pr_number: ${{ github.event.pull_request.number }}
+
+      - name: Notify Slack when dispatch fails
+        if: failure()
+        uses: vtex/localization-tools/.github/actions/notify-loc-failure@main
+        with:
+          zapier-webhook-url: ${{ secrets.LOC_ZAPIER_WEBHOOK_URL }}
+          mention-email: ${{ secrets.SLACK_LOG_MENTION_FALLBACK }}
+          heading: Localization dispatch failed
+          details: Mint or repository_dispatch failed before the ticket workflow started.
