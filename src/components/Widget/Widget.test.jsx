@@ -32,6 +32,22 @@ const baseConfig = {
   host: 'https://example.test',
 };
 
+const VTEX_HEADER_STYLE_ID = 'vtex-cx-webchat-vtex-header-style';
+
+const EXPECTED_VTEX_HEADER_RULE =
+  [
+    '.vtex-store-header-2-x-headerStickyRow--main-header',
+    '[class*="vtex-sticky-layout-0-x-container--sticky-header"]',
+    '.vtex-sticky-layout-0-x-container--header-mobile',
+    '.vtex-sticky-layout-0-x-container--SiteHeader',
+    '.vtex-sticky-layout-0-x-wrapper--SiteHeader',
+    '.vtex-sticky-layout-0-x-container--desktop__sticky--header',
+    '.vtex-sticky-layout-0-x-container--header__principal',
+    '.vtex-sticky-layout-0-x-container--mobile__header--sticky',
+    '.vtex-sticky-layout-0-x-container--desktop__header--sticky',
+    '.vtex-sticky-layout-0-x-container',
+  ].join(', ') + ' { z-index: 997; }';
+
 describe('Widget', () => {
   beforeEach(() => {
     mockStarters.isBackInStockNotify = false;
@@ -46,6 +62,7 @@ describe('Widget', () => {
 
   afterEach(() => {
     jest.restoreAllMocks();
+    document.getElementById(VTEX_HEADER_STYLE_ID)?.remove();
   });
 
   it('renders the widget container', () => {
@@ -201,5 +218,30 @@ describe('Widget', () => {
     expect(
       document.querySelector('.weni-opt-in-balloon'),
     ).not.toBeInTheDocument();
+  });
+
+  it('lowers the VTEX sticky container under the widget', () => {
+    const { unmount } = render(<Widget config={baseConfig} />);
+    const styles = document.querySelectorAll(`#${VTEX_HEADER_STYLE_ID}`);
+
+    expect(styles).toHaveLength(1);
+    expect(styles[0].textContent).toBe(EXPECTED_VTEX_HEADER_RULE);
+
+    unmount();
+
+    expect(document.getElementById(VTEX_HEADER_STYLE_ID)).toBeNull();
+  });
+
+  it('keeps an existing VTEX header style element', () => {
+    const existing = document.createElement('style');
+    existing.id = VTEX_HEADER_STYLE_ID;
+    existing.textContent = 'keep-me';
+    document.head.appendChild(existing);
+
+    render(<Widget config={baseConfig} />);
+
+    const styles = document.querySelectorAll(`#${VTEX_HEADER_STYLE_ID}`);
+    expect(styles).toHaveLength(1);
+    expect(styles[0].textContent).toBe('keep-me');
   });
 });
