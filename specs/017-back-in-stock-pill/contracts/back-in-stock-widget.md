@@ -2,15 +2,15 @@
 
 **Feature**: `017-back-in-stock-pill` | **Date**: 2026-12-01 | **Plan**: [plan.md](./plan.md)
 
-This file lists the interfaces this repository consumes or exposes. Cross-repository wire formats are owned by the architecture document (`89b84b0`) and are not redefined here; this repository consumes only the library API.
+This file lists the interfaces this repository consumes or exposes. Cross-repository wire formats are owned by the architecture document (`83c42aa`, arch-v3) and are not redefined here; this repository consumes only the library API.
 
 ## 1. Consumed: `@weni/webchat-service` storefront events API (architecture contract 1.0.0)
 
-Source: `specs/012-back-in-stock-launcher/contracts/messages/webchat-service-storefront-events.schema.json` at `89b84b0`. This repository mirrors it in `src/types/storefrontEvents.ts` and in `test/__mocks__/@weni/webchat-service.js`. Both are the reference for the `webchat-service` work.
+Source: `specs/012-back-in-stock-launcher/contracts/messages/webchat-service-storefront-events.schema.json` at `83c42aa`. This repository mirrors it in `src/types/storefrontEvents.ts` and in `test/__mocks__/@weni/webchat-service.js`.
 
 ```ts
 type VisitMode = 'with_shopping_assistant' | 'without_shopping_assistant';
-type OfferFormat = 'bubble' | 'pill';
+type OfferFormat = 'pill';
 type StorefrontEventName = 'back_in_stock_offer_shown' | 'back_in_stock_panel_opened';
 
 interface TrackStorefrontEventInput {
@@ -42,7 +42,7 @@ subscribeBackInStock(input: ExistingSubscribeInput & SubscribeBackInStockMeasure
 - It is called at most once per visit for `back_in_stock_offer_shown`, and at most once per appearance for `back_in_stock_panel_opened` (FR-032, FR-033).
 - It is never called for `embedded` or simulated (`source: 'manual'`) offers.
 - `attributes` never contains anything other than `visitMode` and `offerFormat`.
-- `subscribeBackInStock` receives `visitMode`, plus `offerFormat: 'bubble'` from `BackInStockNotify` or `'pill'` from `useBackInStockContactForm`. The existing fields are unchanged: `name`, `phone`, `skuId`, `seller`, `salesChannel`, `storeLocales`, `language`.
+- `subscribeBackInStock` receives `visitMode` and `offerFormat: 'pill'` from `useBackInStockContactForm`. The legacy debug form `BackInStockNotify` sends neither field. The existing fields are unchanged: `name`, `phone`, `skuId`, `seller`, `salesChannel`, `storeLocales`, `language`.
 
 **Mock (`test/__mocks__/@weni/webchat-service.js`)**: `trackStorefrontEvent = jest.fn()`. `storefrontEvent:error` is triggered through the mock's existing `emit`.
 

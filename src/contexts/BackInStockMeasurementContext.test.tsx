@@ -35,9 +35,9 @@ function wrapper({ children }) {
   );
 }
 
-const offerShownBubble = {
+const offerShownPill = {
   visitMode: 'with_shopping_assistant',
-  offerFormat: 'bubble',
+  offerFormat: 'pill',
 };
 
 describe('BackInStockMeasurementProvider', () => {
@@ -80,11 +80,11 @@ describe('BackInStockMeasurementProvider', () => {
     });
 
     result.current.startVisit('store:product-1');
-    result.current.markOfferShown(offerShownBubble);
+    result.current.markOfferShown(offerShownPill);
 
     expect(service.trackStorefrontEvent).toHaveBeenCalledWith({
       name: 'back_in_stock_offer_shown',
-      attributes: offerShownBubble,
+      attributes: offerShownPill,
     });
   });
 
@@ -97,7 +97,7 @@ describe('BackInStockMeasurementProvider', () => {
 
     result.current.startVisit('store:product-1');
 
-    expect(() => result.current.markOfferShown(offerShownBubble)).not.toThrow();
+    expect(() => result.current.markOfferShown(offerShownPill)).not.toThrow();
   });
 
   it('mirrors storefrontEvent:error into the debug log', () => {

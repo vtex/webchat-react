@@ -137,8 +137,8 @@ With `unavailableProductNotify: true`, the widget measures its back-in-stock off
 
 - `back_in_stock_offer_shown` is sent once per visit to an unavailable product page, the first time the offer is on screen. Switching variations, the offer leaving and coming back, and reopening the chat do not send it again. Leaving the product and coming back starts a new visit.
 - `back_in_stock_panel_opened` is sent once per appearance, the first time the shopper opens the back-in-stock form.
-- Both events carry only `visitMode` (`with_shopping_assistant` or `without_shopping_assistant`) and `offerFormat` (`pill`, or `bubble` for the legacy in-chat form). They never carry the shopper's name or phone, the SKU, the URL or a session identifier.
-- The back-in-stock subscription also carries `visitMode` and `offerFormat`, so created subscriptions can be counted server-side.
+- Both events carry only `visitMode` (`with_shopping_assistant` or `without_shopping_assistant`) and `offerFormat` (`pill`). They never carry the shopper's name or phone, the SKU, the URL or a session identifier.
+- The pill subscription also carries `visitMode` and `offerFormat: 'pill'`, so created subscriptions can be counted server-side. The legacy in-chat form opened by `simulateBackInStockPage` does not send those fields.
 - Simulated offers (`simulateUnavailableProduct`, `simulateBackInStockPage`) and `embedded` mode send nothing.
 - Until the pinned `@weni/webchat-service` exposes `trackStorefrontEvent`, the measurement does nothing. Each decision is still visible in `WebChat.getConversationStartersLog()` (`back_in_stock_offer_shown` and `back_in_stock_panel_opened` entries, with `counted: true` when the event was sent).
 

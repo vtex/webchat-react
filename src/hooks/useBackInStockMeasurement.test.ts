@@ -51,13 +51,13 @@ describe('useBackInStockMeasurement', () => {
     const measurement = renderMeasurement();
 
     measurement.startVisit('store:product-1');
-    measurement.markOfferShown({ offerFormat: 'bubble', source: 'pdp' });
+    measurement.markOfferShown({ offerFormat: 'pill', source: 'pdp' });
 
     expect(service.trackStorefrontEvent).toHaveBeenCalledWith({
       name: 'back_in_stock_offer_shown',
       attributes: {
         visitMode: 'with_shopping_assistant',
-        offerFormat: 'bubble',
+        offerFormat: 'pill',
       },
     });
   });
@@ -66,13 +66,13 @@ describe('useBackInStockMeasurement', () => {
     const measurement = renderMeasurement({ isBackInStockOnlyMode: true });
 
     measurement.startVisit('store:product-1');
-    measurement.markOfferShown({ offerFormat: 'bubble', source: 'pdp' });
+    measurement.markOfferShown({ offerFormat: 'pill', source: 'pdp' });
 
     expect(service.trackStorefrontEvent).toHaveBeenCalledWith({
       name: 'back_in_stock_offer_shown',
       attributes: {
         visitMode: 'without_shopping_assistant',
-        offerFormat: 'bubble',
+        offerFormat: 'pill',
       },
     });
   });
@@ -81,8 +81,8 @@ describe('useBackInStockMeasurement', () => {
     const measurement = renderMeasurement();
 
     measurement.startVisit('store:product-1');
-    measurement.markOfferShown({ offerFormat: 'bubble', source: 'manual' });
-    measurement.markPanelOpened({ offerFormat: 'bubble', source: 'manual' });
+    measurement.markOfferShown({ offerFormat: 'pill', source: 'manual' });
+    measurement.markPanelOpened({ offerFormat: 'pill', source: 'manual' });
 
     expect(service.trackStorefrontEvent).not.toHaveBeenCalled();
     expect(logEntries('back_in_stock_offer_shown')).toHaveLength(0);
@@ -92,7 +92,7 @@ describe('useBackInStockMeasurement', () => {
     const measurement = renderMeasurement({ config: { embedded: true } });
 
     measurement.startVisit('store:product-1');
-    measurement.markOfferShown({ offerFormat: 'bubble', source: 'pdp' });
+    measurement.markOfferShown({ offerFormat: 'pill', source: 'pdp' });
 
     expect(service.trackStorefrontEvent).not.toHaveBeenCalled();
   });
@@ -104,7 +104,7 @@ describe('useBackInStockMeasurement', () => {
     measurement.startVisit('store:product-1');
 
     expect(() =>
-      measurement.markOfferShown({ offerFormat: 'bubble', source: 'pdp' }),
+      measurement.markOfferShown({ offerFormat: 'pill', source: 'pdp' }),
     ).not.toThrow();
   });
 
@@ -134,22 +134,22 @@ describe('useBackInStockMeasurement', () => {
 
     measurement.startVisit('store:product-1');
     measurement.markOfferShown({
-      offerFormat: 'bubble',
+      offerFormat: 'pill',
       source: 'pdp',
       skuId: 'sku-1',
     });
     measurement.markOfferShown({
-      offerFormat: 'bubble',
+      offerFormat: 'pill',
       source: 'pdp',
       skuId: 'sku-1',
     });
     measurement.markPanelOpened({
-      offerFormat: 'bubble',
+      offerFormat: 'pill',
       source: 'pdp',
       skuId: 'sku-1',
     });
     measurement.markPanelOpened({
-      offerFormat: 'bubble',
+      offerFormat: 'pill',
       source: 'pdp',
       skuId: 'sku-1',
     });
@@ -159,7 +159,7 @@ describe('useBackInStockMeasurement', () => {
     expect(shown[0].detail).toEqual({
       skuId: 'sku-1',
       visitMode: 'with_shopping_assistant',
-      offerFormat: 'bubble',
+      offerFormat: 'pill',
       elapsedMs: expect.any(Number),
       counted: true,
       sessionId: 'session-1',
@@ -169,7 +169,7 @@ describe('useBackInStockMeasurement', () => {
     expect(opened.map((entry) => entry.detail.counted)).toEqual([true, false]);
     expect(opened[0].detail).toEqual({
       skuId: 'sku-1',
-      offerFormat: 'bubble',
+      offerFormat: 'pill',
       counted: true,
       sessionId: 'session-1',
     });

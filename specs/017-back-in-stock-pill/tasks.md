@@ -41,7 +41,7 @@ description: "Dependency-ordered task list for the back-in-stock pulsing pill, f
 - [X] T001 Run the baseline gate on branch `017-back-in-stock-pill` (`npm run lint`, `npm run typecheck`, `npm test -- --coverage`, the scripts in `package.json`) and record any pre-existing failure in `specs/017-back-in-stock-pill/tasks.md` Notes before changing code
 - [X] T002 [P] Create `src/types/storefrontEvents.ts`, mirroring the architecture contract `webchat-service-storefront-events` 1.0.0 verbatim:
   - `VisitMode = 'with_shopping_assistant' | 'without_shopping_assistant'`
-  - `OfferFormat = 'bubble' | 'pill'`
+  - `OfferFormat = 'pill'`
   - `StorefrontEventName = 'back_in_stock_offer_shown' | 'back_in_stock_panel_opened'`
   - `TrackStorefrontEventInput = { name: StorefrontEventName; attributes: { visitMode: VisitMode; offerFormat: OfferFormat } }`, with no other key allowed (FR-035)
   - `StorefrontEventErrorPayload = { code: 'VALIDATION' | 'HTTP' | 'NETWORK' | 'TIMEOUT'; eventName: string; status?: number; attempt: number }`
@@ -413,3 +413,4 @@ Task: "Implement src/utils/backInStockPreview.ts"
 - **Setup script**: `.specify/scripts/bash/setup-tasks.sh` failed with `resolve_template: command not found` (the scripts and `common.sh` are on different versions). This file was generated from `.specify/templates/tasks-template.md` directly.
 - Commit after each task or logical group, with conventional commits (Principle VI). Examples: `feat: track back-in-stock offer visits`, `feat: add back-in-stock pill offer`.
 - DV-001 (panel header without the bell) is accepted without an amendment by developer decision on 2026-12-01, and gates nothing.
+- **2026-12-22, arch-v3**: Delivery A (bubble baseline) is withdrawn. FR-036 and BD-010 count only the pill. `OfferFormat` is `'pill'`. The legacy debug form sends no measurement fields. T019 and T020 are superseded: the pill release waits until `retail-setup`, `agentic-cx` and the `webchat-service` minor are live. Historical US1 tasks stay checked because they were implemented under arch-v1; the live path no longer emits `bubble`.

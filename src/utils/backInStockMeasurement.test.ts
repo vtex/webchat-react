@@ -5,9 +5,9 @@ import {
   withSessionId,
 } from './backInStockMeasurement';
 
-const bubbleWithAssistant = {
+const pillWithAssistant = {
   visitMode: 'with_shopping_assistant' as const,
-  offerFormat: 'bubble' as const,
+  offerFormat: 'pill' as const,
 };
 
 function setup() {
@@ -65,10 +65,10 @@ describe('createBackInStockVisitTracker', () => {
   it('emits nothing when there is no visit', () => {
     const { track, tracker } = setup();
 
-    expect(tracker.markOfferShown(bubbleWithAssistant)).toEqual({
+    expect(tracker.markOfferShown(pillWithAssistant)).toEqual({
       emitted: false,
     });
-    expect(tracker.markPanelOpened(bubbleWithAssistant)).toEqual({
+    expect(tracker.markPanelOpened(pillWithAssistant)).toEqual({
       emitted: false,
     });
     expect(track).not.toHaveBeenCalled();
@@ -78,7 +78,7 @@ describe('createBackInStockVisitTracker', () => {
     const { track, tracker } = setup();
     tracker.startVisit('store:product-1');
 
-    expect(tracker.markOfferShown(bubbleWithAssistant)).toEqual({
+    expect(tracker.markOfferShown(pillWithAssistant)).toEqual({
       emitted: true,
     });
     expect(track).toHaveBeenCalledTimes(1);
@@ -86,7 +86,7 @@ describe('createBackInStockVisitTracker', () => {
       name: 'back_in_stock_offer_shown',
       attributes: {
         visitMode: 'with_shopping_assistant',
-        offerFormat: 'bubble',
+        offerFormat: 'pill',
       },
     });
   });
@@ -95,9 +95,9 @@ describe('createBackInStockVisitTracker', () => {
     const { track, tracker } = setup();
     tracker.startVisit('store:product-1');
 
-    tracker.markOfferShown(bubbleWithAssistant);
-    tracker.markOfferShown(bubbleWithAssistant);
-    tracker.markOfferShown(bubbleWithAssistant);
+    tracker.markOfferShown(pillWithAssistant);
+    tracker.markOfferShown(pillWithAssistant);
+    tracker.markOfferShown(pillWithAssistant);
 
     expect(track).toHaveBeenCalledTimes(1);
   });
@@ -106,9 +106,9 @@ describe('createBackInStockVisitTracker', () => {
     const { track, tracker } = setup();
 
     expect(tracker.startVisit('store:product-1')).toBe(true);
-    tracker.markOfferShown(bubbleWithAssistant);
+    tracker.markOfferShown(pillWithAssistant);
     expect(tracker.startVisit('store:product-1')).toBe(false);
-    tracker.markOfferShown(bubbleWithAssistant);
+    tracker.markOfferShown(pillWithAssistant);
 
     expect(track).toHaveBeenCalledTimes(1);
     expect(tracker.getVisitIdentity()).toBe('store:product-1');
@@ -117,10 +117,10 @@ describe('createBackInStockVisitTracker', () => {
   it('starts a new visit for another product', () => {
     const { track, tracker } = setup();
     tracker.startVisit('store:product-1');
-    tracker.markOfferShown(bubbleWithAssistant);
+    tracker.markOfferShown(pillWithAssistant);
 
     expect(tracker.startVisit('store:product-2')).toBe(true);
-    tracker.markOfferShown(bubbleWithAssistant);
+    tracker.markOfferShown(pillWithAssistant);
 
     expect(track).toHaveBeenCalledTimes(2);
   });
@@ -128,12 +128,12 @@ describe('createBackInStockVisitTracker', () => {
   it('starts a new visit after leaving and coming back to the product', () => {
     const { track, tracker } = setup();
     tracker.startVisit('store:product-1');
-    tracker.markOfferShown(bubbleWithAssistant);
+    tracker.markOfferShown(pillWithAssistant);
 
     expect(tracker.endVisit()).toBe(true);
     expect(tracker.getVisitIdentity()).toBeNull();
     expect(tracker.startVisit('store:product-1')).toBe(true);
-    tracker.markOfferShown(bubbleWithAssistant);
+    tracker.markOfferShown(pillWithAssistant);
 
     expect(track).toHaveBeenCalledTimes(2);
   });
@@ -148,11 +148,11 @@ describe('createBackInStockVisitTracker', () => {
     const { track, tracker } = setup();
     tracker.startVisit('store:product-1');
 
-    expect(tracker.markPanelOpened(bubbleWithAssistant)).toEqual({
+    expect(tracker.markPanelOpened(pillWithAssistant)).toEqual({
       emitted: false,
     });
-    tracker.markOfferShown(bubbleWithAssistant);
-    expect(tracker.markPanelOpened(bubbleWithAssistant)).toEqual({
+    tracker.markOfferShown(pillWithAssistant);
+    expect(tracker.markPanelOpened(pillWithAssistant)).toEqual({
       emitted: true,
     });
 
@@ -160,7 +160,7 @@ describe('createBackInStockVisitTracker', () => {
       name: 'back_in_stock_panel_opened',
       attributes: {
         visitMode: 'with_shopping_assistant',
-        offerFormat: 'bubble',
+        offerFormat: 'pill',
       },
     });
   });
@@ -168,10 +168,10 @@ describe('createBackInStockVisitTracker', () => {
   it('counts one panel opening per appearance despite reopening', () => {
     const { track, tracker } = setup();
     tracker.startVisit('store:product-1');
-    tracker.markOfferShown(bubbleWithAssistant);
+    tracker.markOfferShown(pillWithAssistant);
 
-    tracker.markPanelOpened(bubbleWithAssistant);
-    tracker.markPanelOpened(bubbleWithAssistant);
+    tracker.markPanelOpened(pillWithAssistant);
+    tracker.markPanelOpened(pillWithAssistant);
 
     const openings = track.mock.calls.filter(
       ([input]) => input.name === 'back_in_stock_panel_opened',

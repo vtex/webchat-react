@@ -6,7 +6,6 @@ import { useTranslation } from 'react-i18next';
 import { FSButton } from '@/components/common/FSButton';
 import { getSelectedSkuId } from '@/utils/vtex';
 import { useChatContext } from '@/contexts/ChatContext';
-import { toVisitMode } from '@/utils/backInStockMeasurement';
 import {
   getSalesChannel,
   getStoreLocaleCandidates,
@@ -129,8 +128,6 @@ export function BackInStockNotify({
           salesChannel: getSalesChannel(),
           storeLocales: getStoreLocaleCandidates(),
           language: i18n.language,
-          visitMode: toVisitMode(isBackInStockOnlyMode === true),
-          offerFormat: 'bubble',
         });
       }
     } catch {

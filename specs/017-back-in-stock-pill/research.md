@@ -2,7 +2,7 @@
 
 **Feature**: `017-back-in-stock-pill` | **Date**: 2026-12-01 | **Plan**: [plan.md](./plan.md)
 
-The Technical Context has no open `NEEDS CLARIFICATION`. This document records the decisions taken to turn the spec into an executable design. Each one is based on the current code (paths named), the pinned product spec (`f777eaf`) or the architecture document (`89b84b0`).
+The Technical Context has no open `NEEDS CLARIFICATION`. This document records the decisions taken to turn the spec into an executable design. Each one is based on the current code (paths named), the pinned product spec (`251cb6a`, tag `012-back-in-stock-launcher-v1`) or the architecture document (`83c42aa`, tag `012-back-in-stock-launcher/arch-v3`).
 
 ## R1. Visit identity and boundary (FR-032)
 
@@ -89,7 +89,7 @@ The Technical Context has no open `NEEDS CLARIFICATION`. This document records t
 
 - **Decision**: `src/types/storefrontEvents.ts` declares, exactly as the architecture schema 1.0.0:
   - `VisitMode = 'with_shopping_assistant' | 'without_shopping_assistant'`;
-  - `OfferFormat = 'bubble' | 'pill'`;
+  - `OfferFormat = 'pill'`;
   - `StorefrontEventName = 'back_in_stock_offer_shown' | 'back_in_stock_panel_opened'`;
   - `TrackStorefrontEventInput`, `StorefrontEventErrorPayload` and `SubscribeBackInStockMeasurementFields`.
 

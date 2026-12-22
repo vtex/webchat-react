@@ -5,28 +5,26 @@
 
 ## Summary
 
-Deliver the webchat-react slice of product spec `012-back-in-stock-launcher` in two releases.
+Deliver the webchat-react slice of product spec `012-back-in-stock-launcher`: the pill, with measurement of the pill only (FR-036, BD-010).
 
-**Delivery A (2.24.0)** instruments today's bubble offer so SC-001 gets its 30-day baseline:
-
-- `src/utils/backInStockMeasurement.ts`, a pure per-visit tracker, emits `back_in_stock_offer_shown` once per visit and `back_in_stock_panel_opened` once per appearance (FR-032, FR-033).
+- `src/utils/backInStockMeasurement.ts`, a pure per-visit tracker, emits `back_in_stock_offer_shown` once per visit and `back_in_stock_panel_opened` once per appearance (FR-032, FR-033), with `offerFormat: 'pill'`.
 - The events go through `@weni/webchat-service` `trackStorefrontEvent`, typed in `src/types/storefrontEvents.ts` from the architecture schema, behind a `typeof` guard until the service ships the method.
-- `visitMode` and `offerFormat` are added to `subscribeBackInStock`.
+- `visitMode` and `offerFormat: 'pill'` are added to `subscribeBackInStock` from the pill panel. The legacy debug form sends neither field.
 - Visits are bounded by product identity, so FastStore variant slugs keep the visit.
 
-**Delivery B (2.25.0)** replaces the bubble on unavailable PDPs:
+The pill replaces the bubble on unavailable PDPs:
 
 - a new `BackInStockOfferContext` (an object-map reducer) owns the offer, the pill phase, the panel status, the draft and the SKUs subscribed during the load;
 - `BackInStockPill` (an `FSButton` extension with CSS-only entry, ring and bell keyframes, static under reduced motion or after X);
 - `BackInStockPanel` (rendered outside `Chat`, with a header of title and X per DV-001, `BackInStockProductPreview` and `BackInStockContactFields`, a 3 s confirmation cap, a 5 s auto-close in back-in-stock-only mode, and "similar products" handing over to the chat in SA mode);
 - SKU-change re-evaluation on the cached product, without resetting the panel, the draft or the visit.
 
-The same tracker module serves both releases, with `offerFormat` `bubble` or `pill`, so the comparison rule is identical (BD-009). No new runtime dependency is added.
+`offerFormat` is closed to `pill`. The current offer is not counted. No new runtime dependency is added.
 
 ## Technical Context
 
 **Language/Version**: TypeScript 5.6 (`strict: true`) for every new module. Existing JavaScript/JSX (ES2020) only for targeted edits to `useConversationStarters.js`, `Widget.jsx`, `BackInStockNotify.jsx`, `standalone.jsx` and `icons.js`.
-**Primary Dependencies**: React 18, `@weni/webchat-service` (peer `1.22.0`, bumped in a follow-up PR of A to the minor with the storefront events API 1.0.0), `react-i18next`/`i18next`, `@material-symbols/svg-400` through `vite-plugin-svgr`, `prop-types`, and Sass/SCSS with `postcss-prefix-selector`. Zero new runtime dependencies.
+**Primary Dependencies**: React 18, `@weni/webchat-service` (peer `1.22.0`, bumped in a follow-up PR to the minor with the storefront events API 1.0.0), `react-i18next`/`i18next`, `@material-symbols/svg-400` through `vite-plugin-svgr`, `prop-types`, and Sass/SCSS with `postcss-prefix-selector`. Zero new runtime dependencies.
 **Storage**: None. All state is in memory, per page load and per tab. Nothing goes to `localStorage`, `sessionStorage`, cookies or the service session.
 **Testing**: Jest 29 + jsdom + `@testing-library/react` + `@testing-library/user-event`, plus `npm run typecheck` (`tsc --noEmit`). Coverage of at least 80% on statements, branches, functions and lines.
 **Target Platform**: Storefront browsers where the widget runs today (VTEX IO and FastStore, desktop and mobile), through the standalone UMD bundle (`v3/webchat-latest.umd.js`) and the npm library (`dist/`).
@@ -83,7 +81,7 @@ The same tracker module serves both releases, with `offerFormat` `bubble` or `pi
 
 ```text
 specs/017-back-in-stock-pill/
-├── spec.md                         # Engineering spec (product spec pinned at f777eaf, architecture at 89b84b0)
+├── spec.md                         # Engineering spec (product spec tag 012-back-in-stock-launcher-v1, architecture tag arch-v3)
 ├── plan.md                         # This file
 ├── research.md                     # Phase 0 decisions
 ├── data-model.md                   # Phase 1 entities, reducer and state transitions
@@ -126,10 +124,10 @@ src/
 │   │   ├── BackInStockProductPreview.tsx / .scss / .test.tsx
 │   │   └── BackInStockContactFields.tsx / .test.tsx
 │   └── Widget/
-│       ├── Widget.jsx                         # MODIFIED (A: providers and bubble appearance; B: corner switch)
+│       ├── Widget.jsx                         # MODIFIED: providers and corner switch
 │       └── Widget.test.jsx                    # MODIFIED (A, B)
 ├── views/
-│   ├── BackInStockNotify.jsx                  # MODIFIED (A): visitMode and offerFormat 'bubble' on subscribe
+│   ├── BackInStockNotify.jsx                  # unchanged for measurement: the debug form sends no visitMode/offerFormat
 │   └── BackInStockNotify.test.jsx             # MODIFIED (A)
 ├── i18n/locales/en.json                       # MODIFIED (B): new back_in_stock keys (source locale only)
 └── standalone.jsx                             # MODIFIED (B): simulateUnavailableProduct shows the pill, with no measurement
@@ -152,39 +150,32 @@ package.json                                   # MODIFIED (A follow-up): peer @w
 
 ## Inherited Context
 
-- Product Spec: Back in stock com pílula pulsante (novo formato da oferta) — https://github.com/weni-ai/vtex-cx-experience-specs/blob/f777eafc8ee72ba20f40e9538b6d49ec313b1515/specs/012-back-in-stock-launcher/spec.md
-- Pinned version: commit `f777eafc8ee72ba20f40e9538b6d49ec313b1515`
-- Architecture doc: https://github.com/weni-ai/vtex-cx-experience-specs/blob/89b84b08dd7f6cb0e36530b9848e96064a86409e/specs/012-back-in-stock-launcher/architecture.md, at commit `89b84b08dd7f6cb0e36530b9848e96064a86409e` (arch-v1)
+- Product Spec: Back in stock com pílula pulsante (novo formato da oferta) — https://github.com/vtex/vtex-cx-experience-specs/blob/251cb6ae883b28833af0e4dfa65c49cc235a1eb9/specs/012-back-in-stock-launcher/spec.md
+- Pinned version: tag `012-back-in-stock-launcher-v1` (commit `251cb6ae883b28833af0e4dfa65c49cc235a1eb9`)
+- Architecture doc: https://github.com/vtex/vtex-cx-experience-specs/blob/83c42aa1985f44409217ea7777a3a1ff0850334d/specs/012-back-in-stock-launcher/architecture.md, tag `012-back-in-stock-launcher/arch-v3` (commit `83c42aa1985f44409217ea7777a3a1ff0850334d`)
 - Engineering Spec: `specs/017-back-in-stock-pill/spec.md`
 
 ## Delivery Sequence
 
-**Delivery A, current-offer instrumentation (release 2.24.0)**
+**The pill (one release, after `retail-setup`, `agentic-cx` and `webchat-service` are live)**
 
-1. `src/types/storefrontEvents.ts` and the `trackStorefrontEvent` mock. Every later step types against them, and they are the reference handed to the `webchat-service` work.
-2. `src/utils/backInStockMeasurement.ts` and its tests. It is the pure FR-032/FR-033 rule, shared by A and B, so it lands first.
+1. `src/types/storefrontEvents.ts` and the `trackStorefrontEvent` mock. Every later step types against them.
+2. `src/utils/backInStockMeasurement.ts` and its tests. It is the pure FR-032/FR-033 rule.
 3. `BackInStockMeasurementContext` and `useBackInStockMeasurement`, mounted in `Widget.jsx` between `ChatProvider` and `ConversationStartersProvider`. The hook and the components need one tracker per widget.
-4. The visit boundary in `useConversationStarters.js`, by product identity, ending on navigation. Steps 5 and 6 depend on a visit existing.
-5. The bubble appearance mark in `Widget.jsx` (the chip rendered with the chat closed) and the panel-opened mark when the live offer lands on `back-in-stock-notify`.
-6. `BackInStockNotify.jsx` adds `visitMode` and `offerFormat: 'bubble'` to the subscribe call.
-7. README, the staging tag, and the release. **Follow-up PR**: bump the peer once the service minor is published. That release starts the 30-day baseline.
-
-**Delivery B, the pill (release 2.25.0, at least 30 days after the baseline release reaches every store)**
-
-1. `backInStockPreview.ts` and the `notifications` icon. These are leaf dependencies with no state.
-2. `BackInStockOfferContext.tsx`, the reducer and provider. The components and the hook read it.
-3. `useBackInStockContactForm.ts`, which depends on the context draft and status.
-4. `BackInStockProductPreview`, `BackInStockContactFields`, `BackInStockPill` and `BackInStockPanel`, with SCSS. The panel header has only the title and X, with no bell (DV-001, accepted without an amendment; see the Divergence Gate).
-5. `useConversationStarters.js`: hand the offer to the context, add SKU-change re-evaluation on the cached product, and remove the chip, auto-hide and chat-landing branches for the live offer.
-6. The corner switch and provider order in `Widget.jsx` (`ChatProvider > BackInStockMeasurementProvider > BackInStockOfferProvider > ConversationStartersProvider`).
-7. `standalone.jsx` simulate behavior, the `en.json` keys and README.
-8. The staging tag, the quickstart QA (SC-002 and the events-route check on VTEX IO and FastStore), and the release.
+4. The visit boundary in `useConversationStarters.js`, by product identity, ending on navigation.
+6. `BackInStockOfferContext.tsx`, the reducer and provider. The components and the hook read it.
+7. `useBackInStockContactForm.ts`, which depends on the context draft and status.
+8. `BackInStockProductPreview`, `BackInStockContactFields`, `BackInStockPill` and `BackInStockPanel`, with SCSS. The panel header has only the title and X, with no bell (DV-001, accepted without an amendment; see the Divergence Gate).
+9. `useConversationStarters.js`: hand the offer to the context, add SKU-change re-evaluation on the cached product, and remove the chip, auto-hide and chat-landing branches for the live offer.
+10. The corner switch and provider order in `Widget.jsx` (`ChatProvider > BackInStockMeasurementProvider > BackInStockOfferProvider > ConversationStartersProvider`).
+11. `standalone.jsx` simulate behavior, the `en.json` keys and README.
+12. The staging tag, the quickstart QA (SC-002 and the events-route check on VTEX IO and FastStore), and the release.
 
 **Cross-repository coordination**:
 
 - `webchat-service` is built from this repository's types and mock (`src/types/storefrontEvents.ts`, `test/__mocks__/@weni/webchat-service.js`). It does not block implementation or merge here.
-- `agentic-cx` and `retail-setup` (architecture steps 1 and 2) must be in production before the baseline counts, but not before merge.
-- The product 011 implementation (Settings + orchestration) must deliver `mainColor` and `position` before or with Delivery B.
+- `agentic-cx` and `retail-setup` (architecture steps 1 and 2) and the `webchat-service` minor (step 3) must be in production before the pill ships (FR-036, BD-010), but not before merge.
+- The product 011 implementation (Settings + orchestration) must deliver `mainColor` and `position` before or with the pill release.
 
 ## Peak Load Plan
 
@@ -217,14 +208,13 @@ package.json                                   # MODIFIED (A follow-up): peer @w
 
 ## Rollout and Rollback Plan
 
-- **Rollout**: a direct deploy by tag, with no flag (BD-008), in the order A, then the A follow-up (peer bump, which starts the baseline), then B at least 30 days after that release reached every store. Each release goes `X.Y.Z-staging`, then QA, then `X.Y.Z`. CI uploads `v3/webchat-latest.umd.js`, and stores pick it up on their next page load.
+- **Rollout**: a direct deploy by tag, with no flag (BD-008), after the counts path is live. The release goes `X.Y.Z-staging`, then QA, then `X.Y.Z`. CI uploads `v3/webchat-latest.umd.js`, and stores pick it up on their next page load. Counting starts on the first pill visit after that deploy.
 - **Backward compatibility window**:
   - A widget already open keeps its bundle until reload (FR-031).
   - Before the peer bump, the tracker is a no-op, and `1.22.0` ignores the extra subscribe fields.
   - After B, `simulateBackInStockPage` still opens the legacy form.
 - **Rollback**: `git revert` the merge commit on `main`, then `npm version patch` and push the tag. CI overwrites `v3/webchat-latest.umd.js`.
-  - Rolling back B brings the bubble back, still measured as `bubble`.
-  - Rolling back A stops the events and leaves subscriptions untouched.
+  - Rolling back the pill brings the current offer back and stops the events. Subscriptions are untouched.
   - It is safe because nothing is persisted on the client and the `init` contract is unchanged.
 - **Migration reversibility**: there is no schema in this repository.
 

@@ -4,7 +4,7 @@
 
 All state is in memory, per widget instance and per page load. Nothing is persisted. The types below are TypeScript (`strict`). Field names are camelCase inside the widget (Principle XVI). The wire format is owned by `@weni/webchat-service`.
 
-## 1. Measurement (Delivery A, reused in B)
+## 1. Measurement
 
 ### `VisitMode`, `OfferFormat`, `StorefrontEventName` (`src/types/storefrontEvents.ts`)
 
@@ -13,7 +13,7 @@ These are closed literal unions, copied from the architecture contract `webchat-
 | Type | Values | Source in the widget |
 |------|--------|----------------------|
 | `VisitMode` | `'with_shopping_assistant'`, `'without_shopping_assistant'` | `isBackInStockOnlyMode ? 'without_shopping_assistant' : 'with_shopping_assistant'` (product spec 011 FR-011) |
-| `OfferFormat` | `'bubble'`, `'pill'` | `'bubble'` for the chip and the legacy form, `'pill'` for the pill and the panel |
+| `OfferFormat` | `'pill'` | `'pill'` for the pill and the panel. The current offer is not counted (FR-036). |
 | `StorefrontEventName` | `'back_in_stock_offer_shown'`, `'back_in_stock_panel_opened'` | The tracker |
 
 `TrackStorefrontEventInput = { name: StorefrontEventName; attributes: { visitMode: VisitMode; offerFormat: OfferFormat } }`. No other key is allowed (FR-035).
@@ -137,5 +137,5 @@ closed ──panelOpened──▶ form ──submitStarted──▶ submitting �
 ## 3. Relationships
 
 - `BackInStockOfferContext` calls `useBackInStockMeasurement()`. When the pill first mounts in a visit, it calls `markOfferShown({ offerFormat: 'pill' })`, and on `panelOpened` it calls `markPanelOpened({ offerFormat: 'pill' })`.
-- `useConversationStarters.js` calls `startVisit` and `endVisit` (A and B), the bubble marks (A only), and `offerPresented`, `offerWithdrawn` and `navigationReset` (B).
+- `useConversationStarters.js` calls `startVisit` and `endVisit`, and `offerPresented`, `offerWithdrawn` and `navigationReset`. The pill appearance and panel opening are marked by `BackInStockOfferContext`.
 - `useBackInStockContactForm` reads `draft`, `fieldErrors`, `panelStatus` and `offer`, and calls `service.validateBackInStockContact` and `service.subscribeBackInStock({ ...today, visitMode, offerFormat: 'pill' })`.

@@ -259,8 +259,6 @@ describe('BackInStockNotify', () => {
       salesChannel: null,
       storeLocales: ['pt-BR'],
       language: 'pt',
-      visitMode: 'with_shopping_assistant',
-      offerFormat: 'bubble',
     });
     expect(
       screen.getByText(
@@ -470,7 +468,7 @@ describe('BackInStockNotify', () => {
     expect(setCloseOnlyHeader).toHaveBeenCalledWith(true);
   });
 
-  it('sends the visit without the assistant in back-in-stock-only mode', async () => {
+  it('does not send measurement fields from the legacy debug form', async () => {
     useChatContext.mockReturnValue({
       clearPageHistory,
       sendMessage,
@@ -492,12 +490,13 @@ describe('BackInStockNotify', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Notify me' }));
 
     await waitFor(() => {
-      expect(subscribeBackInStock).toHaveBeenCalledWith(
-        expect.objectContaining({
-          visitMode: 'without_shopping_assistant',
-          offerFormat: 'bubble',
-        }),
-      );
+      expect(subscribeBackInStock).toHaveBeenCalledTimes(1);
     });
+    expect(subscribeBackInStock.mock.calls[0][0]).not.toHaveProperty(
+      'visitMode',
+    );
+    expect(subscribeBackInStock.mock.calls[0][0]).not.toHaveProperty(
+      'offerFormat',
+    );
   });
 });

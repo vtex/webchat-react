@@ -23,11 +23,11 @@ npm test -- --coverage
 
 **Expected**: zero lint and type errors, and every test green, with all four coverage metrics at or above 80%. The suites that must exist and pass:
 
-- **Delivery A**:
+- Measurement:
   - `src/utils/backInStockMeasurement.test.ts`: one appearance per visit, none on variation, X return or chat reopen, one opening per appearance, and a new visit after navigating away and back.
   - `src/contexts/BackInStockMeasurementContext.test.tsx` and `src/hooks/useBackInStockMeasurement.test.ts`: `visitMode` mapping, `embedded` and `manual` exclusions, the no-op when `trackStorefrontEvent` is missing, and the `storefrontEvent:error` debug entry.
-  - Updated `useConversationStarters.test.js`, `Widget.test.jsx` and `BackInStockNotify.test.jsx`: the FastStore variant slug keeps the visit, the bubble chip counts once, the form opening counts once, and subscribe receives `offerFormat: 'bubble'`.
-- **Delivery B**:
+  - Updated `useConversationStarters.test.js`, `Widget.test.jsx` and `BackInStockNotify.test.jsx`: the FastStore variant slug keeps the visit, the pill counts once, the panel opening counts once, the panel subscribe receives `offerFormat: 'pill'`, and the legacy debug form sends no measurement fields.
+- Pill:
   - `backInStockPreview.test.ts` and `BackInStockOfferContext.test.tsx` (every reducer transition in data-model.md).
   - `useBackInStockContactForm.test.ts`: validation, payload with `offerFormat: 'pill'`, the 3 s cap, double-submit guard.
   - `BackInStockPill.test.tsx`, `BackInStockPanel.test.tsx`, `BackInStockProductPreview.test.tsx` and `BackInStockContactFields.test.tsx`.
@@ -39,10 +39,8 @@ npm test -- --coverage
 npm run dev
 ```
 
-1. Open the dev page and click **Simulate unavailable product**.
-   - **Delivery A**: the chip appears as today.
-   - **Delivery B**: the pill enters, pulses 3 times and stops, and no launcher is visible.
-2. **Delivery B**: click the pill. The panel opens with the title, the X (no bell, DV-001), the preview, the fields and **Notify me**.
+1. Open the dev page and click **Simulate unavailable product**. The pill enters, pulses 3 times and stops, and no launcher is visible.
+2. Click the pill. The panel opens with the title, the X (no bell, DV-001), the preview, the fields and **Notify me**.
 3. Type a name, close with X, and reopen. The pill returns static, with no pulse, and the name is still there.
 4. Turn on **Emulate CSS prefers-reduced-motion: reduce** in DevTools Rendering and repeat step 1. The pill appears static, with no entry, ring or bell motion.
 5. In the console, run `WebChat.getConversationStartersLog()`. The entries show `source` as manual, and no `back_in_stock_offer_shown` entry has `counted: true` (simulations are excluded).
@@ -51,19 +49,20 @@ npm run dev
 
 Load the staging bundle on each store. Run every step on desktop and at a 375 px viewport, in both modes.
 
-### 3.1 Delivery A, bubble measurement
+### 3.1 Pill measurement
 
 | Step | Expected |
 |------|----------|
-| Open an unavailable PDP | The chip shows. The debug log has `back_in_stock_offer_shown` with `counted: true`, `offerFormat: 'bubble'`, and the correct `visitMode`. |
+| Open an unavailable PDP | The pill shows. The debug log has `back_in_stock_offer_shown` with `counted: true`, `offerFormat: 'pill'`, and the correct `visitMode`. |
 | Switch variations a few times (and, on FastStore, through variant slugs) | No new `counted: true` appearance. No `back_in_stock_visit_started` for the same product. |
-| Click the chip, go back, and open again | One `back_in_stock_panel_opened` with `counted: true`, and the second has `counted: false`. |
+| Open the panel, close with X, and open again | One `back_in_stock_panel_opened` with `counted: true`, and the second has `counted: false`. |
 | Navigate to the home page and back to the PDP | A new visit, with one new appearance counted. |
 | Open an available PDP, a category, the search and the cart | No appearance entry. |
-| After the peer bump: DevTools Network | Exactly one `POST /_v/private/storefront-events` per counted appearance and opening, each answered `202`. The body has only the event name and the two attributes, with no SKU, URL or personal data. |
-| Submit the form | The subscribe request body contains `visit_mode` and `offer_format: "bubble"` (after the peer bump). The confirmation appears as today. |
+| After the peer bump: DevTools Network | Exactly one `POST /_v/private/storefront-events` per counted appearance and opening, each answered `202`. The body has only the event name and the two attributes, with no SKU, URL or personal data. `offer_format` is `pill`. |
+| Submit the panel | The subscribe request body contains `visit_mode` and `offer_format: "pill"` (after the peer bump). The confirmation appears. |
+| Open `WebChat.simulateBackInStockPage()` and submit | No measurement event. The subscribe body has neither `visit_mode` nor `offer_format`. |
 
-### 3.2 Delivery B, the pill (SC-002 script)
+### 3.2 The pill (SC-002 script)
 
 | Step | Expected |
 |------|----------|

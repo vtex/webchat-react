@@ -1,12 +1,13 @@
 // Mirrors `webchat-service-storefront-events` 1.0.0 from the 012 architecture
-// document. The unions are closed on purpose: events MUST NOT carry anything
-// beyond these attributes (FR-035).
+// document (arch-v3). The unions are closed on purpose: events MUST NOT carry
+// anything beyond these attributes (FR-035), and `offerFormat` is only `pill`
+// (FR-036).
 
 export type VisitMode =
   | 'with_shopping_assistant'
   | 'without_shopping_assistant';
 
-export type OfferFormat = 'bubble' | 'pill';
+export type OfferFormat = 'pill';
 
 export type StorefrontEventName =
   | 'back_in_stock_offer_shown'
