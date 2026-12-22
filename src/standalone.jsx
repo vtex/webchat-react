@@ -439,7 +439,8 @@ async function simulateMessageSent(message) {
 }
 
 /**
- * Simulate an unavailable product (back-in-stock notify bubble)
+ * Simulate an unavailable product: shows the back-in-stock pill.
+ * Simulated offers send no storefront measurement events.
  * @param {string} [productName]
  * @returns {Promise<void>}
  */
@@ -451,7 +452,8 @@ async function simulateUnavailableProduct(productName) {
 }
 
 /**
- * Open the back-in-stock notify page for local UI debugging.
+ * Open the legacy in-chat back-in-stock form for local UI debugging. The live
+ * offer uses the pill and its panel instead. Sends no measurement events.
  * @param {{ productName?: string, skuId?: string, seller?: string }} [product]
  * @returns {Promise<void>}
  */

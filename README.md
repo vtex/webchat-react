@@ -120,6 +120,28 @@ The standalone initializer accepts:
 | `handleNewUserMessage` | function | — | Custom handler for new user messages. |
 | `customMessageDelay` | function | — | Compute delay before rendering bot messages. |
 
+### Back-in-stock offer
+
+With `unavailableProductNotify: true`, a product page whose selected SKU is unavailable shows the back-in-stock **pill** in the launcher corner, in place of the launcher. It does this in both modes, with or without the shopping assistant.
+
+- The pill uses `mainColor` (or `launcherColor`) and `position`. It enters, pulses 3 times and stops. It is static under `prefers-reduced-motion`, and when it comes back after the panel is closed.
+- Tapping it opens the back-in-stock panel: the product preview, the name and WhatsApp fields, and the submit button. The typed text is kept when the panel is closed with X, until the shopper leaves the product.
+- The pill follows the selected variation. A VTEX IO `?skuId=` change or a FastStore variant of the same product keeps the panel open with what was typed.
+- With the shopping assistant visible, the launcher stays hidden on that page until the shopper subscribes. The confirmation offers "Show me similar products", which opens the chat.
+- Without the shopping assistant, the confirmation closes itself after 5 seconds.
+- `WebChat.simulateUnavailableProduct()` shows the pill. `WebChat.simulateBackInStockPage()` still opens the legacy in-chat form, for debugging.
+
+### Back-in-stock offer measurement
+
+With `unavailableProductNotify: true`, the widget measures its back-in-stock offer through `@weni/webchat-service` `trackStorefrontEvent`. It needs no configuration.
+
+- `back_in_stock_offer_shown` is sent once per visit to an unavailable product page, the first time the offer is on screen. Switching variations, the offer leaving and coming back, and reopening the chat do not send it again. Leaving the product and coming back starts a new visit.
+- `back_in_stock_panel_opened` is sent once per appearance, the first time the shopper opens the back-in-stock form.
+- Both events carry only `visitMode` (`with_shopping_assistant` or `without_shopping_assistant`) and `offerFormat` (`pill`). They never carry the shopper's name or phone, the SKU, the URL or a session identifier.
+- The pill subscription also carries `visitMode` and `offerFormat: 'pill'`, so created subscriptions can be counted server-side. The legacy in-chat form opened by `simulateBackInStockPage` does not send those fields.
+- Simulated offers (`simulateUnavailableProduct`, `simulateBackInStockPage`) and `embedded` mode send nothing.
+- Each decision is visible in `WebChat.getConversationStartersLog()` (`back_in_stock_offer_shown` and `back_in_stock_panel_opened` entries, with `counted: true` when the event was sent).
+
 ### Experimental flags
 
 Experimental features can be enabled either via the `init` params or via LocalStorage. The following feature is currently available:

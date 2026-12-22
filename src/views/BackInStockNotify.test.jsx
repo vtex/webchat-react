@@ -467,4 +467,36 @@ describe('BackInStockNotify', () => {
     });
     expect(setCloseOnlyHeader).toHaveBeenCalledWith(true);
   });
+
+  it('does not send measurement fields from the legacy debug form', async () => {
+    useChatContext.mockReturnValue({
+      clearPageHistory,
+      sendMessage,
+      setIsChatOpen,
+      setCloseOnlyHeader,
+      isBackInStockOnlyMode: true,
+      isShoppingAssistantDisabled: true,
+      service: { validateBackInStockContact, subscribeBackInStock },
+    });
+
+    render(
+      <BackInStockNotify
+        productName="Cool Shoe"
+        skuId="27"
+      />,
+    );
+    fillName();
+    fillValidPhone();
+    fireEvent.click(screen.getByRole('button', { name: 'Notify me' }));
+
+    await waitFor(() => {
+      expect(subscribeBackInStock).toHaveBeenCalledTimes(1);
+    });
+    expect(subscribeBackInStock.mock.calls[0][0]).not.toHaveProperty(
+      'visitMode',
+    );
+    expect(subscribeBackInStock.mock.calls[0][0]).not.toHaveProperty(
+      'offerFormat',
+    );
+  });
 });

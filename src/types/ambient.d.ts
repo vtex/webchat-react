@@ -38,6 +38,32 @@ declare module 'react' {
     deps: readonly unknown[],
   ): T;
   export function useRef<T>(initialValue: T): MutableRefObject<T>;
+  export function useReducer<S, A>(
+    reducer: (state: S, action: A) => S,
+    initialState: S,
+  ): [S, Dispatch<A>];
+  export function useLayoutEffect(
+    effect: () => void | (() => void) | undefined,
+    deps?: readonly unknown[],
+  ): void;
+
+  export interface SyntheticEvent<T = Element> {
+    currentTarget: T;
+    target: EventTarget & T;
+    preventDefault(): void;
+    stopPropagation(): void;
+  }
+  export type ChangeEvent<T = Element> = SyntheticEvent<T>;
+  export type FormEvent<T = Element> = SyntheticEvent<T>;
+  export interface AnimationEvent<T = Element> extends SyntheticEvent<T> {
+    animationName: string;
+  }
+
+  export interface Context<T> {
+    Provider: (props: { value: T; children?: ReactNode }) => ReactElement;
+  }
+  export function createContext<T>(defaultValue: T): Context<T>;
+  export function useContext<T>(context: Context<T>): T;
 
   export function Fragment(props: { children?: ReactNode }): ReactElement;
 
@@ -55,14 +81,50 @@ declare module 'react' {
       'aria-live'?: 'off' | 'polite' | 'assertive';
       'aria-atomic'?: boolean | 'true' | 'false';
       'aria-label'?: string;
+      'aria-labelledby'?: string;
+      'aria-describedby'?: string;
+      'aria-invalid'?: boolean;
+      'aria-required'?: boolean | 'true' | 'false';
       'data-testid'?: string;
+      ref?: MutableRefObject<unknown>;
+      onAnimationEnd?: (event: AnimationEvent<HTMLElement>) => void;
       children?: ReactNode;
+    }
+
+    export interface ImgHTMLAttributes extends HTMLAttributes {
+      src?: string;
+      alt?: string;
+      loading?: 'lazy' | 'eager';
+    }
+
+    export interface FormHTMLAttributes extends HTMLAttributes {
+      noValidate?: boolean;
+      onSubmit?: (event: FormEvent<HTMLFormElement>) => void;
+    }
+
+    export interface InputHTMLAttributes extends HTMLAttributes {
+      type?: string;
+      name?: string;
+      value?: string;
+      placeholder?: string;
+      autoComplete?: string;
+      inputMode?: 'text' | 'tel' | 'numeric';
+      disabled?: boolean;
+      onChange?: (event: ChangeEvent<HTMLInputElement>) => void;
     }
 
     export interface IntrinsicElements {
       div: HTMLAttributes;
       span: HTMLAttributes;
       section: HTMLAttributes;
+      header: HTMLAttributes;
+      footer: HTMLAttributes;
+      h2: HTMLAttributes;
+      p: HTMLAttributes;
+      label: HTMLAttributes;
+      img: ImgHTMLAttributes;
+      form: FormHTMLAttributes;
+      input: InputHTMLAttributes;
     }
   }
 }
@@ -102,6 +164,121 @@ declare module '@/components/common/Icon' {
   }
   export function Icon(props: IconProps): ReactElement;
   export default Icon;
+}
+
+declare module '@/contexts/ChatContext' {
+  import type {
+    StorefrontEventErrorPayload,
+    TrackStorefrontEventInput,
+  } from '@/types/storefrontEvents';
+
+  export interface BackInStockServiceRef {
+    trackStorefrontEvent?: (input: TrackStorefrontEventInput) => void;
+    getSessionId?: () => unknown;
+    on?: (
+      event: 'storefrontEvent:error',
+      callback: (payload: StorefrontEventErrorPayload) => void,
+    ) => void;
+    off?: (
+      event: 'storefrontEvent:error',
+      callback: (payload: StorefrontEventErrorPayload) => void,
+    ) => void;
+  }
+
+  export interface BackInStockContactVerdict {
+    isValid?: boolean;
+    errors?: { name?: string; phone?: string };
+  }
+
+  export interface BackInStockSubscribeInput {
+    name: string;
+    phone: string;
+    skuId: string;
+    seller: string;
+    salesChannel: string | null;
+    storeLocales: string[];
+    language: string;
+    visitMode?: import('@/types/storefrontEvents').VisitMode;
+    offerFormat?: import('@/types/storefrontEvents').OfferFormat;
+  }
+
+  export interface BackInStockServiceRef {
+    validateBackInStockContact?: (input: {
+      name: string;
+      phone: string;
+    }) => BackInStockContactVerdict;
+    subscribeBackInStock?: (
+      input: BackInStockSubscribeInput,
+    ) => Promise<unknown>;
+  }
+
+  export function useChatContext(): {
+    service?: BackInStockServiceRef;
+    config?: { embedded?: boolean; position?: string };
+    isBackInStockOnlyMode?: boolean;
+    isChatOpen?: boolean;
+  };
+}
+
+declare module '@/utils/phoneCountry' {
+  export interface PhoneCountry {
+    alpha2: string | null;
+    ddi: string;
+  }
+  export function readInitialPhoneCountry(): PhoneCountry;
+  export function loadStoreCountryAlpha3(): Promise<string | null>;
+  export function phoneCountryFromAlpha3(alpha3: string | null): PhoneCountry;
+  export function callingCodeForAlpha2(alpha2: string | null): string | null;
+  export function callingCodeDigits(value: string): string;
+  export function nationalDigits(value: string, ddi: string): string;
+  export function formatNationalNumber(value: string, alpha2: string): string;
+  export function internationalDigits(ddi: string, national: string): string;
+}
+
+declare module '@/utils/availabilityNotify' {
+  export function getSalesChannel(): string | null;
+  export function getStoreLocaleCandidates(): string[];
+}
+
+declare module '@/components/common/FSButton' {
+  import type { ReactElement, ReactNode } from 'react';
+  export interface FSButtonProps {
+    children: ReactNode;
+    className?: string;
+    variant?: 'primary' | 'secondary' | 'tertiary';
+    size?: 'small' | 'medium' | 'large';
+    icon?: string;
+    isLoading?: boolean;
+    disabled?: boolean;
+    type?: 'button' | 'submit';
+    onClick?: () => void;
+    'aria-label'?: string;
+  }
+  export function FSButton(props: FSButtonProps): ReactElement;
+}
+
+declare module '@/components/common/Button' {
+  import type { ReactElement, ReactNode } from 'react';
+  export interface ButtonProps {
+    children?: ReactNode;
+    className?: string;
+    variant?: 'primary' | 'secondary' | 'tertiary';
+    size?: 'small' | 'medium' | 'large';
+    icon?: string;
+    iconColor?: string;
+    onClick?: () => void;
+    'aria-label'?: string;
+  }
+  export function Button(props: ButtonProps): ReactElement;
+  export default Button;
+}
+
+declare module '@/utils/conversationStartersLog' {
+  export function recordConversationStarterEvent(
+    phase: string,
+    level?: 'info' | 'warn' | 'error',
+    detail?: Record<string, unknown>,
+  ): void;
 }
 
 declare module '@/hooks/useStreamingBuffer' {

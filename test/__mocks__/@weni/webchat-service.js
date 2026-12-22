@@ -237,6 +237,10 @@ class WeniWebchatService {
   validateBackInStockContact = jest.fn(() => ({ isValid: true, errors: {} }));
 
   subscribeBackInStock = jest.fn(() => Promise.resolve({ accepted: true }));
+
+  trackStorefrontEvent = jest.fn();
+
+  getSessionId = jest.fn(() => "session-test-id");
 }
 
 // Mirrors the real package, which exposes the constants both as static

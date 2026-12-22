@@ -168,6 +168,7 @@
     }
   },
   "back_in_stock": {
+    "close_panel": "Close",
     "ddi_label": "DDI",
     "form_description": "We'll message you on WhatsApp the moment the {{productName}} is back in stock.",
     "form_title": "Get notified when it's back in stock",
@@ -177,7 +178,11 @@
     "not_now": "Not now",
     "notify_me": "Notify me",
     "notify_me_cta": "Notify me when back in stock",
+    "panel_description": "We'll message you on WhatsApp when it's back in stock.",
+    "panel_title": "Get notified when it's back",
+    "pill_label": "Notify me when it's back",
     "show_similar_products": "Show me similar products",
+    "sold_out": "Sold out",
     "success_description": "I'll message you on WhatsApp when {{productName}} is back in stock.",
     "success_title": "You're all set!",
     "wait_prompt": "While you wait, want to see similar products?",

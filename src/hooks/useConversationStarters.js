@@ -18,6 +18,10 @@ import {
   recordConversationStarterEvent,
   setConversationStartersLogConfig,
 } from '@/utils/conversationStartersLog';
+import { useBackInStockMeasurement } from '@/hooks/useBackInStockMeasurement';
+import { useBackInStockOffer } from '@/contexts/BackInStockOfferContext';
+import { buildVisitIdentity } from '@/utils/backInStockMeasurement';
+import { buildBackInStockPreview } from '@/utils/backInStockPreview';
 
 const MOBILE_BREAKPOINT = '(max-width: 768px)';
 const MOBILE_AUTO_HIDE_MS = 5000;
@@ -29,6 +33,18 @@ function parseCouponPercent(value) {
     return value;
   }
   return null;
+}
+
+// FastStore next-data only carries the offer of the current variant, so another
+// SKU cannot be judged from the cached product (FR-009).
+function hasVerifiableAvailability(normalized, skuId) {
+  const items = Array.isArray(normalized?.items) ? normalized.items : [];
+  return items.some(
+    (item) =>
+      String(item?.itemId) === String(skuId) &&
+      Array.isArray(item?.sellers) &&
+      item.sellers.length > 0,
+  );
 }
 
 export function useConversationStartersCore() {
@@ -46,6 +62,12 @@ export function useConversationStartersCore() {
     clearPageHistory,
     isBackInStockOnlyMode,
   } = useChatContext();
+  const measurement = useBackInStockMeasurement();
+  const measurementRef = useRef(measurement);
+  measurementRef.current = measurement;
+  const offerApi = useBackInStockOffer();
+  const offerApiRef = useRef(offerApi);
+  offerApiRef.current = offerApi;
 
   const [questions, setQuestions] = useState([]);
   const [source, setSource] = useState(null);
@@ -56,21 +78,19 @@ export function useConversationStartersCore() {
   const [isInChatStartersDismissed, setIsInChatStartersDismissed] =
     useState(false);
   const [hasShownCompactStarters, setHasShownCompactStarters] = useState(false);
-  const [isBackInStockNotify, setIsBackInStockNotify] = useState(false);
-  const [productName, setProductName] = useState('');
   const [isWhatsappOffersOptIn, setIsWhatsappOffersOptIn] = useState(false);
   const [isOptInBalloonVisible, setIsOptInBalloonVisible] = useState(false);
   const [couponPercent, setCouponPercent] = useState(null);
 
   const pendingStarterRef = useRef(null);
-  const pendingBackInStockRef = useRef(false);
   const pendingWhatsappOffersRef = useRef(false);
   const notifySkuIdRef = useRef('');
   const notifySellerRef = useRef('');
+  const productNameRef = useRef('');
+  const lastProductRef = useRef(null);
+  const lastEvaluatedSkuRef = useRef(null);
   const currentFingerprintRef = useRef(null);
   const sourceRef = useRef(source);
-  const isBackInStockNotifyRef = useRef(isBackInStockNotify);
-  const productNameRef = useRef(productName);
   const couponPercentRef = useRef(couponPercent);
   const mobileTimerRef = useRef(null);
   const deferredProductDataRef = useRef(null);
@@ -94,8 +114,6 @@ export function useConversationStartersCore() {
   const clearPageHistoryRef = useRef(clearPageHistory);
 
   sourceRef.current = source;
-  isBackInStockNotifyRef.current = isBackInStockNotify;
-  productNameRef.current = productName;
   couponPercentRef.current = couponPercent;
   isConnectedRef.current = isConnected;
   isPdpEnabledRef.current = config?.conversationStarters?.pdp === true;
@@ -142,34 +160,77 @@ export function useConversationStartersCore() {
     setIsCompactVisible(false);
     setIsHiding(false);
     setIsInChatStartersDismissed(false);
-    setIsBackInStockNotify(false);
-    setProductName('');
     setIsWhatsappOffersOptIn(false);
     setIsOptInBalloonVisible(false);
     setCouponPercent(null);
     clearMobileTimer();
     currentFingerprintRef.current = null;
     deferredProductDataRef.current = null;
-    pendingBackInStockRef.current = false;
     pendingWhatsappOffersRef.current = false;
     notifySkuIdRef.current = '';
     notifySellerRef.current = '';
   }, [clearMobileTimer]);
 
-  const showBackInStockNotify = useCallback(
-    (name, meta = {}) => {
-      const resolvedName = name || '';
-      notifySkuIdRef.current = meta.skuId || '';
-      notifySellerRef.current = meta.seller || '';
-      setProductName(resolvedName);
-      setIsBackInStockNotify(true);
-      setQuestions([t('back_in_stock.notify_me_cta')]);
-      setIsCompactVisible(true);
-      setIsInChatStartersDismissed(false);
-      setIsLoading(false);
-      startMobileAutoHide();
+  const closeBackInStockOnlyChat = useCallback(() => {
+    if (!isBackInStockOnlyModeRef.current || !isChatOpenRef.current) return;
+    setIsChatOpenRef.current(false);
+    clearPageHistoryRef.current?.();
+  }, []);
+
+  const leaveProduct = useCallback(
+    (reason) => {
+      measurementRef.current.endVisit(reason);
+      lastProductRef.current = null;
+      lastEvaluatedSkuRef.current = null;
+      offerApiRef.current.resetForNavigation();
+      closeBackInStockOnlyChat();
     },
-    [startMobileAutoHide, t],
+    [closeBackInStockOnlyChat],
+  );
+
+  // Returns whether the selected SKU is unavailable, so starters are skipped.
+  const evaluateBackInStockOffer = useCallback(
+    (product, selectedSkuId) => {
+      if (!service?.evaluateBackInStockOffer) return false;
+      lastEvaluatedSkuRef.current = selectedSkuId || null;
+
+      try {
+        const offer = service.evaluateBackInStockOffer({
+          product: product.normalized,
+          selectedSkuId,
+        });
+        if (!offer?.isUnavailable) {
+          offerApiRef.current.withdrawOffer('available');
+          return false;
+        }
+
+        const skuId = offer.skuId || selectedSkuId || '';
+        recordConversationStarterEvent('divert_back_in_stock', 'info', {
+          skuId: selectedSkuId || '',
+          productName: product.productName,
+        });
+        offerApiRef.current.presentOffer({
+          skuId,
+          seller: offer.seller || '',
+          productName: product.productName,
+          preview: buildBackInStockPreview({
+            rawProduct: product.rawProduct,
+            source: product.source,
+            skuId,
+            productName: product.productName,
+          }),
+          source: 'pdp',
+        });
+        return true;
+      } catch {
+        recordConversationStarterEvent('back_in_stock_evaluate_error', 'warn', {
+          skuId: selectedSkuId || '',
+        });
+        offerApiRef.current.withdrawOffer('unverifiable');
+        return false;
+      }
+    },
+    [service],
   );
 
   const openBackInStockPage = useCallback(
@@ -279,18 +340,21 @@ export function useConversationStartersCore() {
         reason: 'not_pdp',
         pathname: window.location.pathname,
       });
+      leaveProduct('not_pdp');
       return;
     }
 
     const slug = extractSlugFromUrl();
     if (!slug) {
       recordConversationStarterEvent('skip', 'info', { reason: 'no_slug' });
+      leaveProduct('not_pdp');
       return;
     }
 
     const account = getVtexAccount();
     if (!account) {
       recordConversationStarterEvent('skip', 'info', { reason: 'no_account' });
+      leaveProduct('not_pdp');
       return;
     }
 
@@ -326,6 +390,7 @@ export function useConversationStartersCore() {
         slug,
         account,
       });
+      leaveProduct('navigation');
       setIsLoading(false);
       return;
     }
@@ -350,6 +415,46 @@ export function useConversationStartersCore() {
       getSelectedSkuId() ||
       getSkuIdFromRawProduct(result.rawProduct, result.source);
     const normalized = normalizeForContext(result.rawProduct, result.source);
+    const resolvedProductName =
+      normalized?.productName || result.productData?.productName || '';
+    if (isUnavailableNotifyEnabledRef.current) {
+      const identity = buildVisitIdentity(
+        account,
+        normalized?.productId,
+        window.location.pathname,
+      );
+      // A FastStore variant slug of the same product keeps the offer, the
+      // panel and the visit; only another product starts over (FR-013, FR-032).
+      const previousProduct = lastProductRef.current;
+      const isSameProduct = previousProduct?.identity === identity;
+      if (previousProduct && !isSameProduct) {
+        offerApiRef.current.resetForNavigation();
+        closeBackInStockOnlyChat();
+      } else if (
+        isSameProduct &&
+        lastEvaluatedSkuRef.current !== selectedSkuId
+      ) {
+        recordConversationStarterEvent(
+          'back_in_stock_variation_changed',
+          'info',
+          {
+            fromSkuId: lastEvaluatedSkuRef.current || '',
+            toSkuId: selectedSkuId || '',
+            panelOpen: offerApiRef.current.state.isPanelOpen,
+          },
+        );
+      }
+      lastProductRef.current = {
+        identity,
+        slug,
+        account,
+        rawProduct: result.rawProduct,
+        source: result.source,
+        normalized,
+        productName: resolvedProductName,
+      };
+      measurementRef.current.startVisit(identity);
+    }
     const contextString = buildProductContextString(normalized, selectedSkuId);
     if (contextString && service) {
       recordConversationStarterEvent('context_set', 'info', {
@@ -359,34 +464,12 @@ export function useConversationStartersCore() {
       service.setContext(contextString);
     }
 
-    const resolvedProductName =
-      normalized?.productName || result.productData?.productName || '';
-
-    if (
+    const isUnavailable =
       isUnavailableNotifyEnabledRef.current &&
-      service?.evaluateBackInStockOffer
-    ) {
-      try {
-        const offer = service.evaluateBackInStockOffer({
-          product: normalized,
-          selectedSkuId,
-        });
-        if (offer?.isUnavailable) {
-          recordConversationStarterEvent('divert_back_in_stock', 'info', {
-            skuId: selectedSkuId || '',
-            productName: resolvedProductName,
-          });
-          showBackInStockNotify(resolvedProductName, {
-            skuId: offer.skuId || '',
-            seller: offer.seller || '',
-          });
-          return;
-        }
-      } catch {
-        recordConversationStarterEvent('back_in_stock_evaluate_error', 'warn', {
-          skuId: selectedSkuId || '',
-        });
-      }
+      evaluateBackInStockOffer(lastProductRef.current, selectedSkuId);
+    if (isUnavailable) {
+      setIsLoading(false);
+      return;
     }
 
     if (!isPdpEnabledRef.current) {
@@ -404,11 +487,65 @@ export function useConversationStartersCore() {
     }
 
     requestStarters(result.productData);
-  }, [requestStarters, service, showBackInStockNotify]);
+  }, [
+    requestStarters,
+    service,
+    leaveProduct,
+    closeBackInStockOnlyChat,
+    evaluateBackInStockOffer,
+  ]);
+
+  // VTEX IO switches variations through `?skuId=` with replaceState, which
+  // keeps the pathname, so the cached product is evaluated again (FR-009).
+  const reevaluateSelectedSku = useCallback(async () => {
+    const product = lastProductRef.current;
+    if (!product || !isUnavailableNotifyEnabledRef.current) return;
+
+    const selectedSkuId = getSelectedSkuId();
+    if (!selectedSkuId || selectedSkuId === lastEvaluatedSkuRef.current) return;
+
+    recordConversationStarterEvent('back_in_stock_variation_changed', 'info', {
+      fromSkuId: lastEvaluatedSkuRef.current || '',
+      toSkuId: selectedSkuId,
+      panelOpen: offerApiRef.current.state.isPanelOpen,
+    });
+    lastEvaluatedSkuRef.current = selectedSkuId;
+
+    if (hasVerifiableAvailability(product.normalized, selectedSkuId)) {
+      evaluateBackInStockOffer(product, selectedSkuId);
+      return;
+    }
+
+    const generation = fetchGenerationRef.current;
+    const result = await resolveProductData(product.slug, product.account);
+    const isStale =
+      generation !== fetchGenerationRef.current ||
+      lastProductRef.current?.identity !== product.identity;
+    if (isStale) return;
+
+    const refreshedProduct = result
+      ? {
+          ...product,
+          rawProduct: result.rawProduct,
+          source: result.source,
+          normalized: normalizeForContext(result.rawProduct, result.source),
+        }
+      : product;
+    lastProductRef.current = refreshedProduct;
+
+    if (
+      !hasVerifiableAvailability(refreshedProduct.normalized, selectedSkuId)
+    ) {
+      offerApiRef.current.withdrawOffer('unverifiable');
+      return;
+    }
+    evaluateBackInStockOffer(refreshedProduct, selectedSkuId);
+  }, [evaluateBackInStockOffer]);
 
   const applyNavigationChange = useCallback(() => {
     const pathname = window.location.pathname;
     if (pathname === lastHandledPathnameRef.current) {
+      void reevaluateSelectedSku();
       return false;
     }
 
@@ -420,11 +557,6 @@ export function useConversationStartersCore() {
 
     if (!service) return true;
 
-    if (isBackInStockOnlyModeRef.current && isChatOpenRef.current) {
-      setIsChatOpenRef.current(false);
-      clearPageHistoryRef.current?.();
-    }
-
     service.clearStarters();
     service.setContext('');
     resetStartersState();
@@ -434,7 +566,7 @@ export function useConversationStartersCore() {
     }
 
     return true;
-  }, [detectAndFetchPdp, resetStartersState, service]);
+  }, [detectAndFetchPdp, reevaluateSelectedSku, resetStartersState, service]);
 
   const scheduleNavigationHandling = useCallback(() => {
     clearTimeout(navigationDebounceRef.current);
@@ -457,20 +589,6 @@ export function useConversationStartersCore() {
     });
   }, []);
 
-  const handleBackInStockClick = useCallback(() => {
-    clearMobileTimer();
-    setIsInChatStartersDismissed(true);
-    setIsCompactVisible(false);
-    setQuestions([]);
-
-    if (isChatOpen) {
-      openBackInStockPage(productNameRef.current);
-    } else {
-      pendingBackInStockRef.current = true;
-      setIsChatOpen(true);
-    }
-  }, [clearMobileTimer, isChatOpen, openBackInStockPage, setIsChatOpen]);
-
   const handleWhatsappOffersClick = useCallback(() => {
     setIsOptInBalloonVisible(false);
 
@@ -492,11 +610,6 @@ export function useConversationStartersCore() {
 
   const handleFullStarterClick = useCallback(
     (question) => {
-      if (isBackInStockNotifyRef.current) {
-        handleBackInStockClick();
-        return;
-      }
-
       clearMobileTimer();
       removeQuestionFromList(question);
       setIsInChatStartersDismissed(true);
@@ -522,17 +635,11 @@ export function useConversationStartersCore() {
       setIsChatOpen,
       clearMobileTimer,
       removeQuestionFromList,
-      handleBackInStockClick,
     ],
   );
 
   const handleCompactStarterClick = useCallback(
     (question) => {
-      if (isBackInStockNotifyRef.current) {
-        handleBackInStockClick();
-        return;
-      }
-
       clearMobileTimer();
       if (isChatOpen) {
         handleFullStarterClick(question);
@@ -553,7 +660,6 @@ export function useConversationStartersCore() {
       setIsChatOpen,
       clearMobileTimer,
       removeQuestionFromList,
-      handleBackInStockClick,
     ],
   );
 
@@ -568,23 +674,10 @@ export function useConversationStartersCore() {
   useEffect(() => {
     if (!isChatOpen) return;
 
-    // Once per closed-to-open while the offer is active. A later render in
-    // the same open session must not cover the conversation after back.
-    const openedNow = !prevIsChatOpenRef.current;
-    const shouldOpenBackInStock =
-      pendingBackInStockRef.current ||
-      (openedNow && isBackInStockNotifyRef.current);
-
-    if (shouldOpenBackInStock) {
-      pendingBackInStockRef.current = false;
-      openBackInStockPage(productNameRef.current);
-      return;
-    }
-
+    // Without the assistant the chat only hosts the legacy form opened by
+    // WebChat.simulateBackInStockPage; the live offer uses the panel instead.
     if (
       isBackInStockOnlyModeRef.current &&
-      !isBackInStockNotifyRef.current &&
-      !pendingBackInStockRef.current &&
       currentPage?.view !== 'back-in-stock-notify'
     ) {
       setIsChatOpen(false);
@@ -613,7 +706,6 @@ export function useConversationStartersCore() {
     isConnected,
     sendMessage,
     service,
-    openBackInStockPage,
     openWhatsappOffersPage,
     currentPage,
     setIsChatOpen,
@@ -648,7 +740,6 @@ export function useConversationStartersCore() {
       const shouldAccept = !isPdpSource || hasValidFingerprint;
 
       if (shouldAccept) {
-        setIsBackInStockNotify(false);
         setIsWhatsappOffersOptIn(false);
         setIsOptInBalloonVisible(false);
         setCouponPercent(null);
@@ -717,8 +808,6 @@ export function useConversationStartersCore() {
     };
 
     const handleManualStarters = (manualQuestions) => {
-      setIsBackInStockNotify(false);
-      setProductName('');
       notifySkuIdRef.current = '';
       notifySellerRef.current = '';
       setIsWhatsappOffersOptIn(false);
@@ -746,7 +835,13 @@ export function useConversationStartersCore() {
       setSource('manual');
       setFingerprint(null);
       currentFingerprintRef.current = null;
-      showBackInStockNotify(name);
+      offerApiRef.current.presentOffer({
+        skuId: '',
+        seller: '',
+        productName: name,
+        preview: { productName: name, variationLabel: null, imageUrl: null },
+        source: 'manual',
+      });
     };
 
     const handleSimulateBackInStockPage = (payload = {}) => {
@@ -758,7 +853,6 @@ export function useConversationStartersCore() {
         typeof payload?.skuId === 'string' ? payload.skuId : '';
       notifySellerRef.current =
         typeof payload?.seller === 'string' ? payload.seller : '';
-      setProductName(name);
       productNameRef.current = name;
       openBackInStockPage(name);
     };
@@ -819,7 +913,6 @@ export function useConversationStartersCore() {
     service,
     isConnected,
     startMobileAutoHide,
-    showBackInStockNotify,
     showWhatsappOffersOptIn,
     openBackInStockPage,
     resetStartersState,
@@ -876,8 +969,6 @@ export function useConversationStartersCore() {
     isHiding,
     isInChatStartersDismissed,
     hasShownCompactStarters,
-    isBackInStockNotify,
-    productName,
     isWhatsappOffersOptIn,
     isOptInBalloonVisible,
     couponPercent,
