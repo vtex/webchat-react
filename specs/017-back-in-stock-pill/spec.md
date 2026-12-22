@@ -81,7 +81,7 @@
   - the `storefrontEvent:error` event;
   - the optional `visitMode` and `offerFormat` fields on `subscribeBackInStock`.
 
-  This is **not a blocker for implementation here**. The `webchat-service` side will be built from what this repository implements. This repo codes against the architecture schema, through the service mock in `test/__mocks__/@weni/webchat-service.js` and TypeScript types that mirror the schema. That mock and those types become the reference for the service work. Until a service release with `trackStorefrontEvent` is pinned, the tracker is a no-op (see Failure Handling). The extra subscribe fields are ignored by `1.22.0`, which builds the request body from its own known fields. The calls this repo keeps using from `1.22.0` are `evaluateBackInStockOffer`, `validateBackInStockContact`, `subscribeBackInStock` (10 s timeout, 2 retries, deduplication by `sku_id:phone` while a request is in flight), `sendMessage` and the event bus.
+  This is **not a blocker for implementation here**. The `webchat-service` side was built from what this repository implements. This repo codes against the architecture schema, through the service mock in `test/__mocks__/@weni/webchat-service.js` and TypeScript types that mirror the schema. The peer is pinned to `@weni/webchat-service` `1.23.0`, which publishes `trackStorefrontEvent`, `storefrontEvent:error` and the subscribe measurement fields. The `typeof` guard remains for an npm consumer still on an older peer (see Failure Handling). The calls this repo keeps using are `evaluateBackInStockOffer`, `validateBackInStockContact`, `subscribeBackInStock` (10 s timeout, 2 retries, deduplication by `sku_id:phone` while a request is in flight), `sendMessage` and the event bus.
 - **`agentic-cx` and `retail-setup`** (Delivery Sequence steps 1 and 2): they do not block implementing or merging here. The pill does not go to production until they, and the `webchat-service` minor, are live (FR-036, BD-010). Until then any event is dropped with `storefrontEvent:error`. The widget UI is unaffected either way.
 - **Product spec 011 implementation (Settings + orchestration)**: the `init` script must carry the resolved Store appearance color as `mainColor` and the side as `position` (`bottom-right` or `bottom-left`). The widget does not read the store theme. If the script omits `mainColor`, the widget falls back to its own default (`--weni-main-color: #00A49F`), not `#0366DD`. Preventing that gap is the orchestration's job.
 - **Design**: the final mobile frames for the pill and the panel. The Figma file only has desktop frames. Until mobile frames arrive, this spec records a provisional mobile layout in Implementation Decisions.
@@ -121,7 +121,7 @@
 - `src/utils/icons.js` has `close` but no bell icon.
 - `src/standalone.jsx` exposes `simulateUnavailableProduct` (emits `starters:simulate-unavailable`) and `simulateBackInStockPage` (emits `starters:simulate-back-in-stock-page`) on `window.WebChat`.
 - `src/components/common/FSButton.jsx` (with `isLoading`, `icon`, `variant` and `className`) and `src/components/common/Button.jsx` (an icon-only `close` button, as in `Header.jsx`) are the shared buttons to extend.
-- `package.json` pins the peer `@weni/webchat-service` to `1.22.0`, which has no `trackStorefrontEvent`.
+- `package.json` pins the peer `@weni/webchat-service` to `1.23.0`, which publishes `trackStorefrontEvent`.
 
 ## Technical Approach
 
@@ -129,7 +129,7 @@
 
 | Component | Change | Delivery | Why |
 |-----------|--------|----------|-----|
-| `package.json` | modified (follow-up) | — | The `@weni/webchat-service` peer moves to the minor with the storefront events API once it is published (a contract change, Principle IV). It is a separate small PR. The pill does not go to production until that peer is pinned and the counts work (FR-036). |
+| `package.json` | modified | — | The `@weni/webchat-service` peer is `1.23.0`, the minor with the storefront events API (a contract change, Principle IV). The pill does not go to production until `retail-setup` and `agentic-cx` are live and the counts work (FR-036). |
 | `src/utils/backInStockMeasurement.ts` | new | — | A pure `createBackInStockVisitTracker({ track })` with `startVisit(productIdentity)`, `endVisit()`, `markOfferShown({ visitMode, offerFormat })` and `markPanelOpened(...)`. It emits each event at most once per visit, which applies FR-032 and FR-033 in one place. `track` is `service.trackStorefrontEvent`. There is no visit ID, timestamp or SKU in what it emits. |
 | `src/types/storefrontEvents.ts` | new | — | Closed literal types mirroring the architecture schema `webchat-service-storefront-events` 1.0.0 (`VisitMode`, `OfferFormat` as `'pill'`, `StorefrontEventName`, `TrackStorefrontEventInput`, `StorefrontEventErrorPayload`, the subscribe measurement fields). |
 | `src/contexts/BackInStockMeasurementContext.tsx` | new | — | Holds the single tracker instance per widget (`useRef`), mounted between `ChatProvider` and the starters and offer providers, so `useConversationStarters.js` and `BackInStockOfferContext` mark the same visit. |
@@ -229,7 +229,7 @@
 
 | Interface | Change | Version impact | Backward compatible |
 |-----------|--------|----------------|---------------------|
-| `@weni/webchat-service` peer pin (`1.22.0` today) | modified in a follow-up PR of A: moves to the minor that publishes the architecture's storefront events API 1.0.0, once it exists. Until then it stays at `1.22.0`, and the tracker is a no-op. | minor (follow-up of A) | yes for storefronts, because the UMD bundle ships the service. npm consumers must install the new peer minor, which is purely additive. The release notes announce it. |
+| `@weni/webchat-service` peer pin (`1.23.0`) | modified: moves from `1.22.0` to `1.23.0`, the minor that publishes the architecture's storefront events API 1.0.0. | minor | yes for storefronts, because the UMD bundle ships the service. npm consumers must install the new peer minor, which is purely additive. The release notes announce it. |
 | Consumed `trackStorefrontEvent`, `storefrontEvent:error`, and `subscribeBackInStock` `visitMode`/`offerFormat` | added in A: consumes the architecture contract `contracts/messages/webchat-service-storefront-events.schema.json` 1.0.0 | — (consumer) | yes. Only the closed `name` and `attributes` values of the schema are sent. |
 | Storefront rendering on an unavailable PDP | modified in B: the `weni-launcher` and the `weni-starters-compact` back-in-stock chip no longer render there. The new `weni-back-in-stock-pill` and `weni-back-in-stock-panel` blocks render instead. | minor (B) | yes. No option, export or class name is removed. Host overrides of `.weni-launcher` keep working on every other page. This visual change is mandated by BD-001. |
 | `weni-back-in-stock-pill`, `weni-back-in-stock-panel`, `weni-back-in-stock-preview` (with BEM elements and modifiers) | added in B | minor (B) | yes |
@@ -291,7 +291,7 @@ The window is the seasonal sales peak (Black Friday to Cyber Monday week). The P
 
 - **Product resolution or offer evaluation fails or cannot verify the SKU**: the pill stays hidden, `back_in_stock_offer_withdrawn` is logged with `reason: 'unverifiable'`, and an open panel is left as is (FR-009, FR-013). No appearance is counted.
 - **Measurement delivery fails**: `trackStorefrontEvent` never throws and returns nothing. The service retries at most once (on network errors, timeouts, `429` or `5xx`, with a 5 s timeout and the same `event_id`), then drops the event with `storefrontEvent:error`. The widget only logs it. The offer, the panel and the page never wait on it. Losing the event is the accepted trade-off (architecture, "Delivery and retry").
-- **The service lacks `trackStorefrontEvent`**: this repo before the peer bump, or an npm consumer on an old peer. The tracker checks `typeof service.trackStorefrontEvent === 'function'` and does nothing otherwise.
+- **The service lacks `trackStorefrontEvent`**: an npm consumer on a peer older than `1.23.0`. The tracker checks `typeof service.trackStorefrontEvent === 'function'` and does nothing otherwise.
 - **Subscribe is slow or fails**: the service applies its own 10 s timeout and 2 retries with a 500 ms base backoff, and deduplicates in-flight requests by `sku_id:phone`, so a repeat submit cannot double-post. The panel caps the shopper's wait at 3 s, after which it shows the confirmation while the request continues in the background. On rejection it shows the confirmation anyway, as today (FR-020). The submit button is disabled while `panelStatus === 'submitting'` (Principle XV). The measurement fields never cause a subscription to be refused (architecture, "Error model").
 - **Back in stock turned off while the panel is open**: the backend rejects, and the confirmation still shows (product spec edge case).
 - **Validation errors**: the same inline errors as today. The panel stays in `form`.
@@ -392,7 +392,7 @@ The window is the seasonal sales peak (Black Friday to Cyber Monday week). The P
 
 ## Implementation Decisions
 
-- **Coding ahead of the service**: the tracker and the subscribe call are written against the architecture schema `webchat-service-storefront-events` 1.0.0. The test mock and the TypeScript types replicate that schema exactly, and they are handed to the `webchat-service` work as its reference. The runtime `typeof` guard keeps every build safe before the peer bump.
+- **Coding ahead of the service**: the tracker and the subscribe call are written against the architecture schema `webchat-service-storefront-events` 1.0.0. The test mock and the TypeScript types replicate that schema exactly, and they are handed to the `webchat-service` work as its reference. The runtime `typeof` guard keeps a build safe if the installed peer is older than `1.23.0`.
 - **One release, pill only**: the architecture's Impact Map expects this repo to measure only the pill. The current offer is not counted (FR-036, BD-010).
 - **When the pill counts as on screen**: the pill is mounted. The launcher alone, while the chat is open, does not count.
 - **The visit is identified by product**, not by pathname: the account plus the product ID or product group ID. When the identity cannot be read, a pathname change starts a new visit, which is the conservative reading of FR-032.

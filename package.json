@@ -30,7 +30,7 @@
     "prepare": "git config core.hooksPath .githooks || true"
   },
   "peerDependencies": {
-    "@weni/webchat-service": "1.22.0",
+    "@weni/webchat-service": "1.23.0",
     "react": "^18.0.0",
     "react-dom": "^18.0.0"
   },

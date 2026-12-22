@@ -8,7 +8,7 @@
 Deliver the webchat-react slice of product spec `012-back-in-stock-launcher`: the pill, with measurement of the pill only (FR-036, BD-010).
 
 - `src/utils/backInStockMeasurement.ts`, a pure per-visit tracker, emits `back_in_stock_offer_shown` once per visit and `back_in_stock_panel_opened` once per appearance (FR-032, FR-033), with `offerFormat: 'pill'`.
-- The events go through `@weni/webchat-service` `trackStorefrontEvent`, typed in `src/types/storefrontEvents.ts` from the architecture schema, behind a `typeof` guard until the service ships the method.
+- The events go through `@weni/webchat-service` `trackStorefrontEvent`, typed in `src/types/storefrontEvents.ts` from the architecture schema, behind a `typeof` guard for an older peer.
 - `visitMode` and `offerFormat: 'pill'` are added to `subscribeBackInStock` from the pill panel. The legacy debug form sends neither field.
 - Visits are bounded by product identity, so FastStore variant slugs keep the visit.
 
@@ -24,7 +24,7 @@ The pill replaces the bubble on unavailable PDPs:
 ## Technical Context
 
 **Language/Version**: TypeScript 5.6 (`strict: true`) for every new module. Existing JavaScript/JSX (ES2020) only for targeted edits to `useConversationStarters.js`, `Widget.jsx`, `BackInStockNotify.jsx`, `standalone.jsx` and `icons.js`.
-**Primary Dependencies**: React 18, `@weni/webchat-service` (peer `1.22.0`, bumped in a follow-up PR to the minor with the storefront events API 1.0.0), `react-i18next`/`i18next`, `@material-symbols/svg-400` through `vite-plugin-svgr`, `prop-types`, and Sass/SCSS with `postcss-prefix-selector`. Zero new runtime dependencies.
+**Primary Dependencies**: React 18, `@weni/webchat-service` (peer `1.23.0`, the minor with the storefront events API 1.0.0), `react-i18next`/`i18next`, `@material-symbols/svg-400` through `vite-plugin-svgr`, `prop-types`, and Sass/SCSS with `postcss-prefix-selector`. Zero new runtime dependencies.
 **Storage**: None. All state is in memory, per page load and per tab. Nothing goes to `localStorage`, `sessionStorage`, cookies or the service session.
 **Testing**: Jest 29 + jsdom + `@testing-library/react` + `@testing-library/user-event`, plus `npm run typecheck` (`tsc --noEmit`). Coverage of at least 80% on statements, branches, functions and lines.
 **Target Platform**: Storefront browsers where the widget runs today (VTEX IO and FastStore, desktop and mobile), through the standalone UMD bundle (`v3/webchat-latest.umd.js`) and the npm library (`dist/`).
@@ -211,7 +211,7 @@ package.json                                   # MODIFIED (A follow-up): peer @w
 - **Rollout**: a direct deploy by tag, with no flag (BD-008), after the counts path is live. The release goes `X.Y.Z-staging`, then QA, then `X.Y.Z`. CI uploads `v3/webchat-latest.umd.js`, and stores pick it up on their next page load. Counting starts on the first pill visit after that deploy.
 - **Backward compatibility window**:
   - A widget already open keeps its bundle until reload (FR-031).
-  - Before the peer bump, the tracker is a no-op, and `1.22.0` ignores the extra subscribe fields.
+  - The peer is `1.23.0`. The `typeof` guard still turns tracking into a no-op if an npm consumer stays on an older service.
   - After B, `simulateBackInStockPage` still opens the legacy form.
 - **Rollback**: `git revert` the merge commit on `main`, then `npm version patch` and push the tag. CI overwrites `v3/webchat-latest.umd.js`.
   - Rolling back the pill brings the current offer back and stops the events. Subscriptions are untouched.

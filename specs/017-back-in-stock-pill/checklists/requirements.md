@@ -59,3 +59,4 @@
 - Incomplete items require spec updates before `/speckit-plan` or `/speckit-implement`.
 - Validation iteration 4 (2026-12-01): the developer released merge and release without the DV-001 amendment. The Divergences item stays unchecked, because there is still no amendment link. It is the only open item at the `/speckit-implement` checklist gate.
 - Validation iteration 5 (2026-12-22): re-pinned to product spec tag `012-back-in-stock-launcher-v1` and architecture tag `012-back-in-stock-launcher/arch-v3`. Delivery A and the 30-day bubble baseline are withdrawn. `offerFormat` is closed to `pill` (FR-036, BD-010). DV-001 remains the open Divergences item.
+- Validation iteration 6 (2026-12-22): the `@weni/webchat-service` peer moved from `1.22.0` to `1.23.0`, which publishes `trackStorefrontEvent`. DV-001 remains the open Divergences item.
