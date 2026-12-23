@@ -81,6 +81,8 @@ import Check from '@material-symbols/svg-400/rounded/check.svg?react';
 import CheckFilled from '@material-symbols/svg-400/rounded/check-fill.svg?react';
 import DoneAll from '@material-symbols/svg-400/rounded/done_all.svg?react';
 import DoneAllFilled from '@material-symbols/svg-400/rounded/done_all-fill.svg?react';
+import Notifications from '@material-symbols/svg-400/rounded/notifications.svg?react';
+import NotificationsFilled from '@material-symbols/svg-400/rounded/notifications-fill.svg?react';
 
 export const icons = {
   send: {
@@ -250,5 +252,9 @@ export const icons = {
   done_all: {
     default: DoneAll,
     filled: DoneAllFilled,
+  },
+  notifications: {
+    default: Notifications,
+    filled: NotificationsFilled,
   },
 };

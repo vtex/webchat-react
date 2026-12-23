@@ -1,0 +1,58 @@
+.weni-back-in-stock-preview {
+  display: flex;
+  align-items: center;
+  gap: $fs-spacing-2;
+  min-width: 0;
+
+  &__thumbnail {
+    flex-shrink: 0;
+    width: $fs-spacing-8;
+    height: $fs-spacing-8;
+    border-radius: $fs-border-radius-medium;
+    object-fit: cover;
+    background-color: $fs-color-main-0;
+  }
+
+  &__info {
+    display: flex;
+    flex-direction: column;
+    gap: $spacing-1;
+    min-width: 0;
+  }
+
+  &__name {
+    margin: 0;
+    font: $fs-text-weight-medium #{$fs-text-size-1}/1.25 $font-family;
+    color: $fs-fg-base;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+  }
+
+  &__variation-row {
+    margin: 0;
+    display: flex;
+    align-items: center;
+    gap: $spacing-2;
+    min-width: 0;
+  }
+
+  &__variation {
+    font: $fs-text-weight-regular #{$fs-text-size-0}/1.25 $font-family;
+    color: $fs-color-neutral-7;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  &__tag {
+    flex-shrink: 0;
+    padding: 2px $spacing-2;
+    border-radius: $fs-border-radius-pill;
+    background-color: $fs-color-main-0;
+    font: $fs-text-weight-semibold #{$fs-text-size-0}/1.25 $font-family;
+    color: $fs-color-neutral-6;
+  }
+}

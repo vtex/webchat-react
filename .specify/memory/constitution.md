@@ -1,30 +1,45 @@
 <!--
   SYNC IMPACT REPORT
   ==================
-  Version change: 2.0.0 → 3.0.0 (MAJOR — two principles redefined)
+  Version change: 3.0.0 → 3.1.0 (MINOR — four principles added, guidance
+  expanded; no principle removed or redefined)
+
+  Added principles (appended to keep I–XVI numbering stable, because specs
+  under `specs/` cite principles by number):
+    - XVII. Proportional Design (root base). The existing Quality Standards
+      sections "Defensive Programming" and "Maintainability" stay (specs cite
+      them by name) and now instantiate this principle for the project.
+    - XVIII. Contained Changes (root base)
+    - XIX. Verification Integrity (root base)
+    - XX. Client Trust Boundary (frontend base)
 
   Modified principles:
-    - V. Specification Traceability & No Silent Divergence — redefined to
-      follow the root base: an engineering spec either derives from a pinned
-      product spec (opens with "Inheritance from Product Spec") or originates
-      in engineering (opens with "Origin Without Product Spec"). No Silent
-      Divergence now applies only to derived specs.
-    - Quality Standards > Internationalization — redefined: contributors edit
-      only the Crowdin source locale `src/i18n/locales/en.json`; translation
-      files are owned by the Localization team. Adds an explicit, justified
-      project exception to the frontend base rules "New strings MUST be
-      localized before merge" and "Locale files SHOULD maintain parity".
-    - Development Workflow > Local Quality Gate — documents the existing
-      `.githooks/pre-commit` hook (localization lock) installed by
-      `npm install` through the `prepare` script.
+    - III. Observability — adds the root rule that caught errors MUST NOT be
+      silently swallowed.
+    - VII. Code as Documentation — aligned with root "Code Clarity and
+      Language": comments MUST NOT restate the "what", and dead branches and
+      commented-out code MUST NOT be committed.
+    - VIII. Type Safety — TypeScript toolchain is now configured
+      (`tsconfig.json` strict, `@babel/preset-typescript`, Jest `ts`/`tsx`,
+      `npm run lint` with `.ts,.tsx`, `npm run typecheck`); the transitional
+      "toolchain not configured" paragraph is replaced.
+    - XV. Async State Correctness — adds the frontend base rule that
+      superseded or concurrent requests MUST be cancelled or ignored.
+    - Quality Standards > Testing — adds adapters to the tested units and
+      requires tests to assert rendered async states, accessibility
+      semantics, and normalized service boundaries.
+    - Quality Standards > Performance — adds the frontend base rules on large
+      dynamic lists (capped/virtualized, stable keys) and cleanup of
+      subscriptions, timers, observers, and global listeners on unmount.
+    - Quality Standards > Defensive Programming / Maintainability — reworded
+      as project instantiations of Principle XVII (no rule removed).
+    - Development Workflow > Local Quality Gate — adds `npm run typecheck`.
 
-  Added principles: none
   Removed sections: none
 
   Templates requiring updates:
     - .specify/presets/vtex-cx-engineering/templates/spec-template.md ✅
-      already provides both opening sections required by Principle V
-    - .specify/templates/spec-template.md ✅ superseded by the preset above
+      provided by preset vtex-cx-engineering (release 1.2.0)
     - .specify/templates/plan-template.md ✅ no changes needed (Constitution
       Check reads this file)
     - .specify/templates/tasks-template.md ✅ no changes needed
@@ -32,28 +47,33 @@
       Internationalization article
 
   Follow-up TODOs:
-    - TODO(TYPESCRIPT_TOOLCHAIN): add `tsconfig.json` (strict), Babel/Jest
-      TypeScript support, `ts`/`tsx` in Jest `moduleFileExtensions` and
-      coverage, and `--ext .ts,.tsx` in `npm run lint`. Until then new
-      TypeScript files cannot be built or tested (Principle VIII).
     - TODO(CHANGELOG): create `CHANGELOG.md` in Keep a Changelog format; the
       package is published to npm and currently relies only on generated
       GitHub release notes (Development Workflow > Changelog Maintenance).
     - TODO(PRE_COMMIT_HOOKS): `.githooks/pre-commit` runs only the
-      localization lock; Prettier, ESLint, and Jest from the local quality
-      gate are still enforced by convention and CI only.
+      localization lock; Prettier, ESLint, typecheck, and Jest from the local
+      quality gate are still enforced by convention and CI only.
     - TODO(BRANCH_PROTECTION): confirm GitHub branch protection on `main`
       requires one approval plus green `Linting on Push` and
       `Run tests and upload coverage` checks (Principle I).
+    - TODO(TYPECHECK_CI): no workflow runs `npm run typecheck`; add it to
+      `Linting on Push` so Principle VIII strict mode is enforced in CI.
+    - TODO(MESSAGE_ORIGIN_ALLOWLIST): audit cross-window message handling
+      against the Client Trust Boundary principle (Principle XX).
     - TODO(SPEC_INHERITANCE): specs 001–005 under `specs/` predate Principle V
       and open with neither the inheritance nor the origin section; new specs
       MUST open with one of them.
 
+  Resolved TODOs:
+    - TODO(TYPESCRIPT_TOOLCHAIN): resolved — strict `tsconfig.json`, Babel and
+      Jest TypeScript support, and `.ts`/`.tsx` lint coverage are in place.
+
   Provenance:
-    - Source: weni-ai/vtex-cx-engineering-constitutions (main)
+    - Source: weni-ai/vtex-cx-engineering-constitutions (main, fetched
+      2026-12-01; preset and extension from release 1.2.0)
     - Bases: base-constitution.md, frontend/base-constitution.md
     - Domains: frontend
-    - Project layer: preserved and adapted from constitution 2.0.0
+    - Project layer: preserved and adapted from constitution 3.0.0
 -->
 
 # Weni AI Webchat React Constitution
@@ -78,9 +98,9 @@ Secrets MUST never be committed. CI credentials (AWS, Codecov, Jira) MUST come
 from GitHub Actions secrets and be injected at runtime; `.npmrc` MUST NOT hold
 registry tokens. Access MUST follow least privilege. Dependencies MUST come only
 from the npm registry or trusted sources and MUST be checked for known
-vulnerabilities (`npm audit`) before release. Any HTML coming from messages or
-external sources MUST be sanitized through `src/utils/sanitizeHtml.js`
-(DOMPurify) before rendering.
+vulnerabilities (`npm audit`) before release. Client-side rules for HTML
+sanitization (`src/utils/sanitizeHtml.js`, DOMPurify), message origins,
+redirects, and browser storage are defined in Principle XX.
 
 **Rationale:** the widget runs inside third-party storefronts, so leaked
 credentials, compromised dependencies, or unsanitized HTML expose every host page
@@ -94,11 +114,16 @@ Logs MUST be structured and MUST never contain secrets or sensitive personal dat
 MUST use `console.error` or `console.warn` with a stable, searchable message.
 Errors MUST be traceable across components by including the identifiers already
 available in the session context (for example, the channel UUID or session ID
-from `@weni/webchat-service`).
+from `@weni/webchat-service`). Errors MUST NOT be silently swallowed: a `catch`
+block or rejected promise MUST either handle the failure as part of expected
+control flow or report it with `console.error`/`console.warn` and structured
+context. Empty `catch` blocks MUST NOT be committed unless the ignored failure is
+expected and the reason is stated in a comment.
 
 **Rationale:** the widget's console output appears inside customer storefronts.
 Structured, privacy-safe logs make incidents diagnosable without leaking end-user
-data into third-party pages.
+data into third-party pages. Forbidding silent catch-all handlers prevents
+failures from disappearing without a trace.
 
 ### IV. Versioned Contracts
 
@@ -185,15 +210,20 @@ versioning. Atomic commits simplify bisecting, reverting, and reviewing.
 
 All code MUST be written in English, including identifiers, comments, and
 documentation. Domain terms or acronyms that only make sense in the original
-language MAY stay untranslated. Code MUST favor readability over brevity, with
-self-descriptive names that fit their context. Code MUST be organized in reading
-order: the relevant actions first, then their dependencies and definitions.
-Non-trivial decisions MUST be documented with concise comments that explain the
-"why", never the "what".
+language MAY stay untranslated. Code MUST favor clarity over brevity or
+cleverness, with self-descriptive names that fit their context, so that what
+happens is evident where it is written. Code MUST be organized in reading order:
+the relevant actions first, then their dependencies and definitions.
+Non-obvious decisions MUST be documented with concise comments that explain the
+"why" (the constraint, trade-off, or host-page quirk behind it). Comments MUST
+NOT restate what the code already expresses; code that needs a comment to
+explain what it does SHOULD be rewritten to say it directly. Dead branches and
+commented-out code MUST NOT be committed.
 
 **Rationale:** a globally readable codebase allows cross-team and open-source
 contribution. Self-explanatory code reduces onboarding cost, and comments about
-reasoning protect invariants that the code cannot show.
+reasoning protect invariants that the code cannot show, whereas narrative
+comments and dead code drift out of sync and mislead readers.
 
 ### VIII. Type Safety
 
@@ -205,10 +235,11 @@ external-library boundaries use `unknown` with type guards or a local type
 declaration. Until a component is migrated, its props MUST stay declared with
 `prop-types`.
 
-The TypeScript toolchain is not configured yet (see `TODO(TYPESCRIPT_TOOLCHAIN)`).
-The first feature that adds a TypeScript file MUST include that setup: a strict
-`tsconfig.json`, Babel/Jest support, `ts`/`tsx` in Jest coverage, and lint
-coverage for `.ts`/`.tsx`.
+The toolchain is configured: `tsconfig.json` enables `strict`, Babel compiles
+TypeScript through `@babel/preset-typescript`, Jest collects `ts`/`tsx` tests and
+coverage, `npm run lint` covers `.ts`/`.tsx`, and `npm run typecheck`
+(`tsc --noEmit`) MUST pass with zero errors. `strict` MUST NOT be relaxed in
+`tsconfig.json`.
 
 **Rationale:** static typing catches errors at compile time, improves tooling,
 and documents the code inline. Incremental migration enables adoption without
@@ -341,11 +372,15 @@ Async operations (network calls, voice sessions, media capture) MUST track
 loading, success, and error states consistently. Silent failures MUST NOT occur;
 errors MUST be surfaced to the user or logged according to Principle III.
 Contradictory states (for example, loading and error at the same time) MUST be
-prevented. Double submissions MUST be guarded against. State MUST be rolled back
-when an operation fails after an optimistic update.
+prevented. Double submissions MUST be guarded against. Superseded or concurrent
+requests (for example, product or order-form lookups triggered by PDP navigation
+or rapid input) MUST be cancelled or ignored so stale responses cannot overwrite
+newer state. State MUST be rolled back when an operation fails after an
+optimistic update.
 
-**Rationale:** incorrect async state is one of the most common sources of broken
-UX. Users must always know what is happening.
+**Rationale:** incorrect async state and out-of-order responses are among the
+most common sources of broken UX. Users must always know what is happening and
+never see current data overwritten by a stale network reply.
 
 ### XVI. API Integration & Data Boundaries
 
@@ -366,18 +401,104 @@ the backend naming.
 and keeps components focused on rendering. Normalizing at the edge decouples the
 UI from backend implementation details.
 
+### XVII. Proportional Design
+
+Every change MUST use the simplest design that satisfies the current
+specification within the established architecture (contexts, hooks, components,
+and integration modules described in Principles XII, XIV, and XVI).
+Abstractions, indirection layers, extension points, `init` options, or
+experimental flags MUST NOT be introduced for hypothetical future needs when only
+one concrete use case exists. Every decision encoded in code or configuration (a
+business rule, a shared default, an environment value) MUST have a single source
+of truth; incidental duplication MAY remain local when extracting it would create
+premature coupling. Root causes MUST be fixed rather than masked with
+workarounds, and redundant checks SHOULD NOT repeat invariants already enforced
+by types, `prop-types`, or an upstream boundary. The project rules for this
+principle are in Quality Standards > Defensive Programming and Maintainability.
+
+**Rationale:** speculative abstractions, pass-through wrappers, and redundant
+guards add cognitive and maintenance cost without solving a real problem today.
+A single source of truth per decision prevents behavioral drift between the npm
+package and the standalone bundle.
+
+### XVIII. Contained Changes
+
+A change MUST be limited to the context it was asked to address. Refactoring,
+renaming, reformatting, or behavior adjustments outside that context MUST NOT
+ride along; each belongs to its own change. For example, splitting an existing
+file above 350 lines (Principle IX) or migrating it to TypeScript (Principle VIII)
+is a separate change unless the spec includes it. This principle governs the
+scope of a change as a whole; Principle VI governs how it is split into atomic
+commits, and a change that stays within scope MAY span several commits.
+
+**Rationale:** a change that reaches beyond its stated scope is a change nobody
+reviewed on purpose. It hides the intended fix inside unrelated edits, makes the
+diff expensive to read, and turns a revert into a choice between losing the fix
+and keeping an unrelated regression.
+
+### XIX. Verification Integrity
+
+Automated checks and tests MUST verify real behavior and MUST fail when the
+behavior, contract, or guard they cover regresses. A test MUST NOT mock, stub, or
+bypass the subject, permission, filter, or boundary contract it claims to prove;
+only collaborators outside the subject (such as `@weni/webchat-service`, network
+calls, and browser APIs) MAY be mocked. The Jest suite runs on every change and
+MUST be deterministic and hermetic: external networks, Weni and VTEX APIs, and
+host-page infrastructure MUST be stubbed at the boundary. Suites that
+intentionally exercise real dependencies (integration, end-to-end, contract) MAY
+reach them only when labeled as such, run in a stage separate from the
+per-change suite, and never target production resources. Failing checks, lint
+rules (`eslint-disable`), type checks (`@ts-ignore`, `@ts-expect-error`), skipped
+tests (`.skip`, `.only`), or the coverage gate MUST NOT be silenced or skipped
+without an explicit justification in the code and the PR description.
+
+**Rationale:** a green suite that mocks away the mechanism under test, passes
+through regressions, or disables quality gates creates false confidence where
+defects hide. Hermetic boundaries keep the per-change suite fast, reproducible,
+and independent of external outages.
+
+### XX. Client Trust Boundary
+
+The widget runs inside host storefronts outside the organization's control.
+Client-side flags, hidden controls, and `init` options (for example,
+`shoppingAssistantDisabled`) MUST be treated as user-experience affordances,
+never as authorization enforcement. Unauthorized or cross-tenant data MUST NOT be
+fetched to the client to be filtered in memory. Server secrets and private
+credentials MUST NOT be imported into client code or exposed through Vite
+build-time environment variables, because they ship inside both the npm package
+and the UMD bundle. Untrusted values (message text, captions, product data,
+host-page data) MUST NOT reach raw HTML sinks (`dangerouslySetInnerHTML`,
+`innerHTML`), dynamic code evaluation, or unvalidated `javascript:` or `data:`
+URLs without sanitization through `src/utils/sanitizeHtml.js`. Cross-window
+`message` listeners MUST validate `event.origin` against an explicit allowlist.
+Navigation driven by message content MUST
+be restricted to same-origin targets or an explicit allowlist, following
+`src/experimental/navigateIfSameDomain.js`. Sensitive tokens and personal data
+MUST NOT be exposed in URLs, browser storage other than the keys owned by
+`@weni/webchat-service` or the host platform (such as VTEX `orderform`), or
+console output. Cross-window message handling is pending an audit against this
+principle (see `TODO(MESSAGE_ORIGIN_ALLOWLIST)`).
+
+**Rationale:** anything shipped to or executed in the browser can be inspected
+and tampered with by the user or by any script on the host page. Keeping secrets
+and access control on the server, sanitizing DOM sinks, and validating origins
+and redirects prevent XSS, credential leakage, and open-redirect
+vulnerabilities across every storefront that embeds the widget.
+
 ## Quality Standards
 
 ### Testing
 
-Every feature MUST include unit tests before code review. Components, hooks, and
-utilities with business logic MUST be tested. New test files MUST be colocated
-with the code they test as `<name>.test.js(x)` siblings; the legacy `test/` tree
-MAY be maintained but MUST NOT receive tests for new modules. Tests MUST verify
-behavior and outcomes through `@testing-library/react` and
+Every feature MUST include unit tests before code review. Components, contexts,
+hooks, and adapters or utilities with business or interaction logic MUST be
+tested. New test files MUST be colocated with the code they test as
+`<name>.test.{js,jsx,ts,tsx}` siblings; the legacy `test/` tree MAY be maintained
+but MUST NOT receive tests for new modules. Tests MUST verify user-observable
+behavior, rendered async states, accessibility semantics (roles, labels), and
+normalized service boundaries through `@testing-library/react` and
 `@testing-library/user-event`, not implementation details. Tests MUST NOT be
 added only to raise coverage; a test that would still pass after a regression
-MUST be fixed or removed.
+MUST be fixed or removed (Principle XIX).
 
 - Coverage MUST stay at or above 80% for statements, branches, functions, and
   lines. CI enforces this through `COVERAGE_THRESHOLD` in `unit-tests.yaml`.
@@ -414,15 +535,22 @@ improves usability for every shopper using the widget.
 
 Unused dependencies MUST be removed. Heavy computations triggered by frequent
 events (typing, scrolling, streaming, viewport resize) MUST be memoized,
-throttled, or debounced. Images, icons, and fonts MUST be optimized; SVG icons
+throttled, or debounced. Large dynamic lists (message history, product lists)
+MUST be paginated, capped, or virtualized, and MUST be keyed by stable domain
+identifiers (message or product IDs) rather than array indices. Subscriptions,
+timers, observers (`IntersectionObserver`, `ResizeObserver`), global listeners,
+and patched globals (such as `history.pushState` in
+`src/utils/navigationMonitor.js`) registered by a component or hook MUST be
+cleaned up or restored on unmount. Images, icons, and fonts MUST be optimized; SVG icons
 MUST be imported through `vite-plugin-svgr`. The bundle-size impact of a new
 dependency SHOULD be evaluated before it is added, because the standalone UMD
 bundle (with injected CSS) loads on every host page. Initial load SHOULD
 prioritize the launcher and above-the-fold content.
 
 **Rationale:** the widget competes with the host storefront for bandwidth and
-main-thread time. A lean bundle protects the customer's page performance and
-conversion.
+main-thread time, and it stays mounted across host-page navigations. A lean
+bundle and strict lifecycle cleanup protect the customer's page performance,
+memory, and conversion.
 
 ### Internationalization
 
@@ -454,22 +582,24 @@ Locale-aware formatting builds trust with international shoppers.
 
 ### Defensive Programming
 
-Defensive guards (null checks, fallback branches, runtime assertions) SHOULD only
-be added when the invalid state is realistically reachable, which includes
-host-page data such as the VTEX order form or the PDP product data. Root causes
-MUST be fixed rather than masked. Guards MUST follow the patterns already
+This section applies Principle XVII to guards. Defensive guards (null checks,
+fallback branches, runtime assertions) SHOULD only be added when the invalid
+state is realistically reachable. In this project that includes host-page data
+such as the VTEX order form, the PDP product data, and `localStorage` values
+written by the host platform. Guards MUST follow the patterns already
 established in the surrounding code.
 
-**Rationale:** unnecessary guards obscure the real logic. Fixing root causes
-produces more robust code than adding layers of protection.
+**Rationale:** unnecessary guards obscure the real logic, while data coming from
+arbitrary storefronts is genuinely untrusted and needs guarding at the point it
+enters the widget.
 
 ### Maintainability
 
-Business rules MUST NOT be duplicated; they MUST be centralized in a single
-source of truth (for example, constants in `src/utils/constants.js` or a single
-integration module). Local duplication of utility code MAY exist when extraction
-would create unnecessary coupling. Abstractions SHOULD only be created when a
-clear pattern repeats across multiple use cases.
+This section applies Principle XVII to shared decisions. Business rules,
+placeholders, and shared defaults MUST live in one place: constants in
+`src/utils/constants.js`, or a single integration or domain module (for
+example, `src/utils/componentStreaming.ts`). Abstractions SHOULD only be created
+when a clear pattern repeats across multiple use cases.
 
 **Rationale:** premature abstraction creates coupling worse than the duplication
 it removes. Centralize business rules and tolerate incidental duplication.
@@ -483,13 +613,15 @@ failure:
 
 1. `npx prettier --write <changed files>` (format first to avoid lint conflicts)
 2. `npm run lint -- --fix`, then `npm run lint` with zero errors
-3. `npm test -- --coverage`, with all four metrics at or above 80%
+3. `npm run typecheck` with zero errors
+4. `npm test -- --coverage`, with all four metrics at or above 80%
 
 `npm install` sets `core.hooksPath` to `.githooks` through the `prepare` script;
 the `pre-commit` hook runs the localization lock (`scripts/localization-lock.js`).
 Git hooks MUST NOT be bypassed with `--no-verify`, except for an urgent hotfix
-approved by a code owner. Steps 1–3 are not yet automated by the hook (see
-`TODO(PRE_COMMIT_HOOKS)`).
+approved by a code owner. Steps 1–4 are not yet automated by the hook (see
+`TODO(PRE_COMMIT_HOOKS)`), and step 3 is not yet run in CI (see
+`TODO(TYPECHECK_CI)`).
 
 **Rationale:** running the CI checks locally keeps pull requests green and review
 focused on behavior rather than formatting.
@@ -533,4 +665,4 @@ an article states an explicit, justified exception.
 - Code reviews MUST check convention compliance.
 - Added complexity MUST be justified in the PR description.
 
-**Version**: 3.0.0 | **Ratified**: 2026-02-13 | **Last Amended**: 2026-10-27
+**Version**: 3.1.0 | **Ratified**: 2026-02-13 | **Last Amended**: 2026-12-01
